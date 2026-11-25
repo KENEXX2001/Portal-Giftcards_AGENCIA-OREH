@@ -400,6 +400,8 @@ input:focus, textarea:focus {
 .modal__close:hover { color: var(--forest); }
 .modal__box img { max-width: 100%; display: block; margin: 0 auto; border-radius: 10px; }
 .modal__box iframe { width: 100%; height: 70vh; border: 0; background: #fff; border-radius: 8px; }
+.modal__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.modal__actions .btn { margin-top: 0; }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -477,5 +479,7 @@ input:focus, textarea:focus {
   .grid, .details { grid-template-columns: 1fr; }
   .share { grid-template-columns: 1fr 1fr; }
   .share .btn:first-child { grid-column: 1 / -1; }
+  .modal__actions { flex-direction: column-reverse; }
+  .modal__actions .btn { width: 100%; }
   .welcome-hero h1 { font-size: 1.7rem; }
 }

@@ -61,14 +61,12 @@ function pintar(r) {
 
   // Imagen de la giftcard (con el mismo QR que se escaneó)
   dibujarGiftcard($("#w-canvas"), r, location.href).catch(() => ($(".giftcard-preview").hidden = true));
+  // Descarga directa de la giftcard como imagen PNG (sin abrir el menú de compartir).
   $("#w-descargar").addEventListener("click", async () => {
     const canvas = $("#w-canvas");
     const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
-    const file = new File([blob], `giftcard-${r.id}.png`, { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { return await navigator.share({ files: [file], title: `Giftcard ${r.id}` }); } catch (e) { if (e.name === "AbortError") return; }
-    }
-    descargar(file);
+    if (!blob) return;
+    descargar(new File([blob], `giftcard-${r.id}.png`, { type: "image/png" }));
   });
 
   $("#ok").hidden = false;

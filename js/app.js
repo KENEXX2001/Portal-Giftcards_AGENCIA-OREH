@@ -30,26 +30,80 @@ const DB = {
     }));
   },
   // Asigna el siguiente correlativo y guarda la giftcard en una sola transacción.
+  // Si el contador quedó atrasado respecto a los códigos ya usados, lo corrige.
   async crear(data) {
     const db = await this.open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(["giftcards", "meta"], "readwrite");
+      let tx;
+      try {
+        tx = db.transaction(["giftcards", "meta"], "readwrite");
+      } catch (err) {
+        return reject(err);
+      }
+      const tienda = tx.objectStore("giftcards");
       const meta = tx.objectStore("meta");
+      let error = null;
       let registro;
-      meta.get("contador").onsuccess = (e) => {
-        const n = ((e.target.result && e.target.result.value) || 0) + 1;
-        meta.put({ key: "contador", value: n });
-        registro = { ...data, numero: n, id: formatCodigo(n), creado: new Date().toISOString() };
-        tx.objectStore("giftcards").add(registro);
+
+      const capturar = (req) => {
+        req.onerror = () => { error = error || req.error; };
+        return req;
       };
+
+      try {
+        const contadorReq = capturar(meta.get("contador"));
+        contadorReq.onsuccess = () => {
+          const contador = (contadorReq.result && contadorReq.result.value) || 0;
+          const clavesReq = capturar(tienda.getAllKeys());
+          clavesReq.onsuccess = () => {
+            try {
+              const usado = clavesReq.result.reduce(
+                (max, id) => Math.max(max, Number(soloDigitos(String(id))) || 0), 0
+              );
+              const n = Math.max(contador, usado) + 1;
+              registro = { ...data, numero: n, id: formatCodigo(n), creado: new Date().toISOString() };
+              capturar(meta.put({ key: "contador", value: n }));
+              capturar(tienda.add(registro));
+            } catch (err) {
+              error = error || err;
+              try { tx.abort(); } catch (_) {}
+            }
+          };
+        };
+      } catch (err) {
+        error = error || err;
+        try { tx.abort(); } catch (_) {}
+      }
+
       tx.oncomplete = () => resolve(registro);
-      tx.onerror = () => reject(tx.error);
+      // Se usa onabort (no onerror): en onerror tx.error todavía es null.
+      tx.onabort = () => reject(error || tx.error || new Error("No se pudo guardar la giftcard en la base de datos."));
     });
   },
   contador: () => DB._req("meta", (s) => s.get("contador")).then((r) => (r ? r.value : 0)),
   todos: () => DB._req("giftcards", (s) => s.getAll()).then((l) => l.sort((a, b) => b.numero - a.numero)),
   obtener: (id) => DB._req("giftcards", (s) => s.get(id)),
   eliminar: (id) => DB._req("giftcards", (s) => s.delete(id), "readwrite"),
+  // Borra todas las giftcards y reinicia el correlativo.
+  eliminarTodo() {
+    return this.open().then((db) => new Promise((resolve, reject) => {
+      let tx;
+      try {
+        tx = db.transaction(["giftcards", "meta"], "readwrite");
+      } catch (err) {
+        return reject(err);
+      }
+      let error = null;
+      const capturar = (req) => {
+        req.onerror = () => { error = error || req.error; };
+        return req;
+      };
+      capturar(tx.objectStore("giftcards").clear());
+      capturar(tx.objectStore("meta").delete("contador"));
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(error || tx.error || new Error("No se pudo borrar el historial."));
+    }));
+  },
 };
 
 /* ---------------- Estado ---------------- */
@@ -77,6 +131,31 @@ $$(".tab").forEach((t) => t.addEventListener("click", () => !t.disabled && irA(t
 $$("[data-goto]").forEach((b) => b.addEventListener("click", () => irA(b.dataset.goto)));
 
 /* ---------------- Máscaras de entrada ---------------- */
+const MAX_MONTO = 9999;
+
+function formatearMonto(input) {
+  const pos = input.selectionStart ?? input.value.length;
+  const digitosAntes = soloDigitos(input.value.slice(0, pos)).length;
+  let digitos = soloDigitos(input.value).replace(/^0+(?=\d)/, "");
+
+  if (Number(digitos) > MAX_MONTO) {
+    digitos = String(MAX_MONTO);
+    toast(`El monto máximo es ${lempiras(MAX_MONTO)}.`, true);
+  }
+
+  const formateado = digitos.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  input.value = formateado;
+
+  // Conserva el cursor contando dígitos (las comas no cuentan)
+  let i = 0;
+  let vistos = 0;
+  while (i < formateado.length && vistos < digitosAntes) {
+    if (/\d/.test(formateado[i])) vistos++;
+    i++;
+  }
+  input.setSelectionRange(i, i);
+}
+
 $$("[data-mask]").forEach((input) => {
   input.addEventListener("input", () => {
     const d = soloDigitos(input.value);
@@ -87,8 +166,18 @@ $$("[data-mask]").forEach((input) => {
       if (input.value.trim().startsWith("+")) return; // número internacional: sin formato
       const v = d.slice(0, 8);
       input.value = v.length > 4 ? `${v.slice(0, 4)}-${v.slice(4)}` : v;
+    } else if (input.dataset.mask === "monto") {
+      formatearMonto(input);
     }
   });
+});
+
+// Backspace sobre una coma borra el dígito anterior
+$("[data-mask='monto']").addEventListener("keydown", (e) => {
+  const input = e.currentTarget;
+  if (e.key !== "Backspace" || input.selectionStart !== input.selectionEnd) return;
+  const pos = input.selectionStart;
+  if (input.value[pos - 1] === ",") input.setSelectionRange(pos - 1, pos - 1);
 });
 
 /* ---------------- Validación ---------------- */
@@ -97,7 +186,12 @@ const reglas = {
   identidad: (v) => (!v || soloDigitos(v).length === 13 ? "" : "La identidad debe tener 13 dígitos."),
   telefono: (v) => (!v || soloDigitos(v).length >= 8 ? "" : "Ingresa un teléfono válido (8 dígitos)."),
   correo: (v) => (!v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "" : "Correo no válido."),
-  monto: (v) => (Number(v) > 0 ? "" : "Ingresa un monto mayor a 0."),
+  monto: (v) => {
+    const n = Number(soloDigitos(v));
+    if (!(n > 0)) return "Ingresa un monto mayor a 0.";
+    if (n > MAX_MONTO) return `El monto máximo es ${lempiras(MAX_MONTO)}.`;
+    return "";
+  },
 };
 
 function validar(form, esquema) {
@@ -199,7 +293,7 @@ $("#form-pago").addEventListener("submit", (e) => {
   marcarError(form, "voucher", faltaVoucher ? "Adjunta el comprobante de pago." : "");
   if (!datos || faltaVoucher) return toast("Revisa los campos marcados.", true);
 
-  datos.monto = Math.round(Number(datos.monto) * 100) / 100;
+  datos.monto = Number(soloDigitos(datos.monto));
   state.pago = datos;
   $(".tab[data-tab='pago']").classList.add("is-done");
   $("#resumen-pago").innerHTML = `
@@ -212,6 +306,19 @@ $("#form-pago").addEventListener("submit", (e) => {
 /* ---------------- Paso 2: beneficiario + generar ---------------- */
 const campoBeneficios = $("#b-beneficios");
 campoBeneficios.value = CONFIG.beneficios.join("\n");
+
+function mensajeError(err) {
+  if (err && err.name === "QuotaExceededError") {
+    return "No hay espacio para guardar. Elimina giftcards antiguas o sube un comprobante más liviano.";
+  }
+  if (err && err.name === "DataCloneError") {
+    return "El comprobante no se pudo guardar. Intenta con otra imagen o PDF.";
+  }
+  if (err && err.name === "ConstraintError") {
+    return "El código de la giftcard ya existe. Recarga la página e inténtalo de nuevo.";
+  }
+  return "No se pudo guardar la giftcard." + (err && err.message ? ` (${err.message})` : "");
+}
 
 $("#form-beneficiario").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -244,8 +351,8 @@ $("#form-beneficiario").addEventListener("submit", async (e) => {
     actualizarSiguiente();
     toast(`Giftcard ${registro.id} creada con éxito.`);
   } catch (err) {
-    console.error(err);
-    toast("No se pudo guardar la giftcard.", true);
+    console.error("Error al guardar la giftcard:", err);
+    toast(mensajeError(err), true);
   } finally {
     btn.disabled = false;
   }
@@ -437,20 +544,246 @@ $("#hist-lista").addEventListener("click", async (e) => {
   }
 });
 
-$("#btn-exportar").addEventListener("click", () => {
-  if (!cache.length) return toast("No hay datos para exportar.", true);
-  const cols = ["Código", "Fecha", "Monto", "Pagador", "ID pagador", "Tel pagador", "Correo pagador",
-                "Beneficiario", "ID beneficiario", "Tel beneficiario", "Correo beneficiario", "Mensaje", "Enlace QR"];
-  const filas = cache.map((r) => [
-    r.id, fecha(r.creado), r.monto,
+/* ---------------- Exportar a Excel (.xlsx) ---------------- */
+const COLUMNAS_EXCEL = [
+  { titulo: "Código", ancho: 14 },
+  { titulo: "Fecha", ancho: 22 },
+  { titulo: "Monto (L)", ancho: 13, numero: true },
+  { titulo: "Pagador", ancho: 24 },
+  { titulo: "ID pagador", ancho: 18 },
+  { titulo: "Tel pagador", ancho: 14 },
+  { titulo: "Correo pagador", ancho: 26 },
+  { titulo: "Beneficiario", ancho: 24 },
+  { titulo: "ID beneficiario", ancho: 18 },
+  { titulo: "Tel beneficiario", ancho: 14 },
+  { titulo: "Correo beneficiario", ancho: 26 },
+  { titulo: "Mensaje", ancho: 40 },
+  { titulo: "Enlace QR", ancho: 50 },
+];
+
+const escaparXml = (v) => String(v ?? "")
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+  .replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+
+const letraColumna = (i) => String.fromCharCode(65 + i);
+
+function celdaXml(ref, valor, estilo = 0) {
+  if (typeof valor === "number" && Number.isFinite(valor)) {
+    return `<c r="${ref}" s="${estilo}"><v>${valor}</v></c>`;
+  }
+  return `<c r="${ref}" s="${estilo}" t="inlineStr"><is><t xml:space="preserve">${escaparXml(valor)}</t></is></c>`;
+}
+
+const TABLA_CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = TABLA_CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+// Empaqueta los archivos en un ZIP sin compresión (formato .xlsx).
+function crearZip(archivos) {
+  const enc = new TextEncoder();
+  const ahora = new Date();
+  const hora = ((ahora.getHours() << 11) | (ahora.getMinutes() << 5) | (ahora.getSeconds() >> 1)) & 0xffff;
+  const fechaDos = (((ahora.getFullYear() - 1980) << 9) | ((ahora.getMonth() + 1) << 5) | ahora.getDate()) & 0xffff;
+  const partes = [];
+  const central = [];
+  let offset = 0;
+
+  for (const { nombre, contenido } of archivos) {
+    const nombreBytes = enc.encode(nombre);
+    const datos = enc.encode(contenido);
+    const crc = crc32(datos);
+
+    const local = new Uint8Array(30 + nombreBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);       // versión necesaria
+    lv.setUint16(6, 0x0800, true);   // nombres en UTF-8
+    lv.setUint16(8, 0, true);        // sin compresión
+    lv.setUint16(10, hora, true);
+    lv.setUint16(12, fechaDos, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, datos.length, true);
+    lv.setUint32(22, datos.length, true);
+    lv.setUint16(26, nombreBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nombreBytes, 30);
+    partes.push(local, datos);
+
+    const cen = new Uint8Array(46 + nombreBytes.length);
+    const cv = new DataView(cen.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, hora, true);
+    cv.setUint16(14, fechaDos, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, datos.length, true);
+    cv.setUint32(24, datos.length, true);
+    cv.setUint16(28, nombreBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cen.set(nombreBytes, 46);
+    central.push(cen);
+
+    offset += local.length + datos.length;
+  }
+
+  const centralSize = central.reduce((s, c) => s + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, archivos.length, true);
+  ev.setUint16(10, archivos.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...partes, ...central, eocd], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+}
+
+function archivoExcel(registros) {
+  const encabezados = COLUMNAS_EXCEL.map((c) => c.titulo);
+  const filas = registros.map((r) => [
+    r.id, fecha(r.creado), Number(r.monto) || 0,
     r.pagador.nombre, r.pagador.identidad, r.pagador.telefono, r.pagador.correo,
     r.beneficiario.nombre, r.beneficiario.identidad, r.beneficiario.telefono, r.beneficiario.correo,
     r.mensaje, urlBienvenida(r),
   ]);
-  const csv = [cols, ...filas]
-    .map((f) => f.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
-    .join("\r\n");
-  descargar(new File(["﻿" + csv], `giftcards-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv" }));
+
+  const filaXml = (valores, indice, estilos) =>
+    `<row r="${indice}">` +
+    valores.map((v, j) => celdaXml(`${letraColumna(j)}${indice}`, v, estilos ? estilos(j) : 0)).join("") +
+    `</row>`;
+
+  const filasXml =
+    filaXml(encabezados, 1, () => 1) +
+    filas.map((f, i) => filaXml(f, i + 2, (j) => (COLUMNAS_EXCEL[j].numero ? 2 : 0))).join("");
+
+  const columnasXml = COLUMNAS_EXCEL
+    .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.ancho}" customWidth="1"/>`)
+    .join("");
+
+  const ultimaFila = filas.length + 1;
+  const ultimaCol = letraColumna(COLUMNAS_EXCEL.length - 1);
+
+  const hoja = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+      `<cols>${columnasXml}</cols>` +
+      `<sheetData>${filasXml}</sheetData>` +
+      `<autoFilter ref="A1:${ultimaCol}${ultimaFila}"/>` +
+    `</worksheet>`;
+
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>` +
+      `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+      `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+      `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+    `</Types>`;
+
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+    `</Relationships>`;
+
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<sheets><sheet name="Giftcards" sheetId="1" r:id="rId1"/></sheets>` +
+    `</workbook>`;
+
+  const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
+      `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+    `</Relationships>`;
+
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>` +
+      `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
+      `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+      `<cellXfs count="3">` +
+        `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+        `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+        `<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
+      `</cellXfs>` +
+      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
+    `</styleSheet>`;
+
+  return crearZip([
+    { nombre: "[Content_Types].xml", contenido: contentTypes },
+    { nombre: "_rels/.rels", contenido: rels },
+    { nombre: "xl/workbook.xml", contenido: workbook },
+    { nombre: "xl/_rels/workbook.xml.rels", contenido: workbookRels },
+    { nombre: "xl/styles.xml", contenido: styles },
+    { nombre: "xl/worksheets/sheet1.xml", contenido: hoja },
+  ]);
+}
+
+$("#btn-exportar").addEventListener("click", () => {
+  if (!cache.length) return toast("No hay datos para exportar.", true);
+  try {
+    const blob = archivoExcel(cache);
+    descargar(new File([blob], `giftcards-${new Date().toISOString().slice(0, 10)}.xlsx`, { type: blob.type }));
+    toast("Archivo de Excel exportado.");
+  } catch (err) {
+    console.error("Error al exportar a Excel:", err);
+    toast("No se pudo exportar el archivo de Excel.", true);
+  }
+});
+
+$("#btn-borrar-todo").addEventListener("click", () => {
+  const n = cache.length;
+  const detalle = n
+    ? `Se eliminarán ${n} giftcard${n === 1 ? "" : "s"} junto con sus comprobantes. `
+    : "No hay giftcards registradas, pero se reiniciará el correlativo. ";
+  abrirModal(
+    `<h3>Eliminar todos los comprobantes</h3>` +
+    `<p>¿Estás seguro de borrar <strong>todas las giftcards</strong> y <strong>reiniciar los correlativos</strong>?</p>` +
+    `<p class="muted small">${detalle}La próxima giftcard empezará desde el primer código. Esta acción no se puede deshacer.</p>` +
+    `<div class="modal__actions">` +
+      `<button type="button" class="btn btn--secondary" id="btn-cancelar-borrar">Cancelar</button>` +
+      `<button type="button" class="btn btn--primary" id="btn-confirmar-borrar">Sí, estoy seguro</button>` +
+    `</div>`
+  );
+  $("#btn-cancelar-borrar").addEventListener("click", cerrarModal);
+  $("#btn-confirmar-borrar").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "Borrando…";
+    try {
+      await DB.eliminarTodo();
+      cerrarModal();
+      state.actual = null;
+      $(".tab[data-tab='giftcard']").disabled = true;
+      await renderHistorial();
+      actualizarSiguiente();
+      toast("Se borraron todas las giftcards. El correlativo se reinició.");
+    } catch (err) {
+      console.error("Error al borrar el historial:", err);
+      btn.disabled = false;
+      btn.textContent = "Sí, estoy seguro";
+      toast("No se pudo borrar el historial." + (err && err.message ? ` (${err.message})` : ""), true);
+    }
+  });
 });
 
 /* ---------------- Inicio ---------------- */
