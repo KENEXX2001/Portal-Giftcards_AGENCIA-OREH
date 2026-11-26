@@ -448,17 +448,23 @@ $("#btn-copiar").addEventListener("click", async () => {
   toast("Enlace copiado.");
 });
 
-$("#btn-nueva").addEventListener("click", () => {
+// Deja el asistente como recién abierto: paso 1 vacío y pasos 2 y 3 bloqueados.
+function reiniciarFlujo() {
   $("#form-pago").reset();
   $("#form-beneficiario").reset();
   campoBeneficios.value = CONFIG.beneficios.join("\n");
   limpiarVoucher();
   state.pago = null;
+  state.actual = null;
+  $$(".field.has-error").forEach((f) => f.classList.remove("has-error"));
+  $$("[data-error]").forEach((e) => (e.textContent = ""));
   $$(".tab").forEach((t) => t.classList.remove("is-done"));
   $(".tab[data-tab='beneficiario']").disabled = true;
   $(".tab[data-tab='giftcard']").disabled = true;
   irA("pago");
-});
+}
+
+$("#btn-nueva").addEventListener("click", reiniciarFlujo);
 
 /* ---------------- Modal ---------------- */
 let modalUrl;
@@ -772,9 +778,9 @@ $("#btn-borrar-todo").addEventListener("click", () => {
     try {
       await DB.eliminarTodo();
       cerrarModal();
-      state.actual = null;
-      $(".tab[data-tab='giftcard']").disabled = true;
+      $("#hist-buscar").value = "";
       await renderHistorial();
+      reiniciarFlujo();
       actualizarSiguiente();
       toast("Se borraron todas las giftcards. El correlativo se reinició.");
     } catch (err) {
