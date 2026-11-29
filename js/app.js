@@ -51,18 +51,29 @@ const DB = {
       };
 
       try {
-        const contadorReq = capturar(meta.get("contador"));
+        const anio = anioActual();
+        const contadorReq = capturar(meta.get(`contador-${anio}`));
         contadorReq.onsuccess = () => {
           const contador = (contadorReq.result && contadorReq.result.value) || 0;
           const clavesReq = capturar(tienda.getAllKeys());
           clavesReq.onsuccess = () => {
             try {
-              const usado = clavesReq.result.reduce(
-                (max, id) => Math.max(max, Number(soloDigitos(String(id))) || 0), 0
-              );
+              const usado = maxNumeroAnio(clavesReq.result, anio);
               const n = Math.max(contador, usado) + 1;
-              registro = { ...data, numero: n, id: formatCodigo(n), creado: new Date().toISOString() };
-              capturar(meta.put({ key: "contador", value: n }));
+              if (n > 26 * CONFIG.porSerie) {
+                throw new Error("Se agotaron las series de este año (A–Z).");
+              }
+              const creado = new Date().toISOString();
+              registro = {
+                ...data,
+                anio,
+                numero: n,
+                serie: letraSerie(n),
+                id: formatCodigo(n, anio),
+                creado,
+                validoHasta: calcularVencimiento(creado),
+              };
+              capturar(meta.put({ key: `contador-${anio}`, value: n }));
               capturar(tienda.add(registro));
             } catch (err) {
               error = error || err;
@@ -80,8 +91,15 @@ const DB = {
       tx.onabort = () => reject(error || tx.error || new Error("No se pudo guardar la giftcard en la base de datos."));
     });
   },
-  contador: () => DB._req("meta", (s) => s.get("contador")).then((r) => (r ? r.value : 0)),
-  todos: () => DB._req("giftcards", (s) => s.getAll()).then((l) => l.sort((a, b) => b.numero - a.numero)),
+  claves: () => DB._req("giftcards", (s) => s.getAllKeys()),
+  async siguiente(anio = anioActual()) {
+    const [contador, claves] = await Promise.all([
+      DB._req("meta", (s) => s.get(`contador-${anio}`)).then((r) => (r ? r.value : 0)),
+      DB.claves(),
+    ]);
+    return Math.max(contador, maxNumeroAnio(claves, anio)) + 1;
+  },
+  todos: () => DB._req("giftcards", (s) => s.getAll()).then((l) => l.sort((a, b) => new Date(b.creado) - new Date(a.creado))),
   obtener: (id) => DB._req("giftcards", (s) => s.get(id)),
   eliminar: (id) => DB._req("giftcards", (s) => s.delete(id), "readwrite"),
   // Borra todas las giftcards y reinicia el correlativo.
@@ -99,7 +117,7 @@ const DB = {
         return req;
       };
       capturar(tx.objectStore("giftcards").clear());
-      capturar(tx.objectStore("meta").delete("contador"));
+      capturar(tx.objectStore("meta").clear());
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(error || tx.error || new Error("No se pudo borrar el historial."));
     }));
@@ -114,7 +132,10 @@ const state = {
 };
 
 async function actualizarSiguiente() {
-  try { $("#hero-siguiente").textContent = formatCodigo((await DB.contador()) + 1); } catch (_) {}
+  try {
+    const n = await DB.siguiente();
+    $("#hero-siguiente").textContent = n > 26 * CONFIG.porSerie ? "Límite" : formatCodigo(n);
+  } catch (_) {}
 }
 
 /* ---------------- Pestañas ---------------- */
@@ -173,12 +194,15 @@ $$("[data-mask]").forEach((input) => {
 });
 
 // Backspace sobre una coma borra el dígito anterior
-$("[data-mask='monto']").addEventListener("keydown", (e) => {
-  const input = e.currentTarget;
-  if (e.key !== "Backspace" || input.selectionStart !== input.selectionEnd) return;
-  const pos = input.selectionStart;
-  if (input.value[pos - 1] === ",") input.setSelectionRange(pos - 1, pos - 1);
-});
+const inputMonto = $("[data-mask='monto']");
+if (inputMonto) {
+  inputMonto.addEventListener("keydown", (e) => {
+    const input = e.currentTarget;
+    if (e.key !== "Backspace" || input.selectionStart !== input.selectionEnd) return;
+    const pos = input.selectionStart;
+    if (input.value[pos - 1] === ",") input.setSelectionRange(pos - 1, pos - 1);
+  });
+}
 
 /* ---------------- Validación ---------------- */
 const reglas = {
@@ -188,8 +212,8 @@ const reglas = {
   correo: (v) => (!v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "" : "Correo no válido."),
   monto: (v) => {
     const n = Number(soloDigitos(v));
-    if (!(n > 0)) return "Ingresa un monto mayor a 0.";
-    if (n > MAX_MONTO) return `El monto máximo es ${lempiras(MAX_MONTO)}.`;
+    if (!(n > 0)) return "Selecciona un monto de la giftcard.";
+    if (n !== 1000 && n !== 1500) return "Selecciona una opción válida (L 1,000.00 o L 1,500.00).";
     return "";
   },
 };
@@ -215,9 +239,11 @@ function marcarError(form, campo, msg) {
   el.closest(".field").classList.toggle("has-error", !!msg);
 }
 
-$$("form input, form textarea").forEach((i) =>
-  i.addEventListener("input", () => i.name && marcarError(i.form, i.name, ""))
-);
+$$("form input, form textarea, form select").forEach((i) => {
+  const limpiar = () => i.name && marcarError(i.form, i.name, "");
+  i.addEventListener("input", limpiar);
+  i.addEventListener("change", limpiar);
+});
 
 /* ---------------- Voucher ---------------- */
 const dz = $("#dropzone");
@@ -287,6 +313,7 @@ $("#form-pago").addEventListener("submit", (e) => {
     identidad: [reglas.identidad],
     telefono: [reglas.telefono],
     correo: [reglas.correo],
+    residencia: [],
     monto: [reglas.monto],
   });
   const faltaVoucher = !state.voucher;
@@ -306,6 +333,8 @@ $("#form-pago").addEventListener("submit", (e) => {
 /* ---------------- Paso 2: beneficiario + generar ---------------- */
 const campoBeneficios = $("#b-beneficios");
 campoBeneficios.value = CONFIG.beneficios.join("\n");
+$("#vigencia-hint").textContent =
+  `La giftcard será válida durante ${CONFIG.mesesVigencia} meses desde su creación.`;
 
 function mensajeError(err) {
   if (err && err.name === "QuotaExceededError") {
@@ -329,6 +358,7 @@ $("#form-beneficiario").addEventListener("submit", async (e) => {
     identidad: [reglas.requerido, reglas.identidad],
     telefono: [reglas.telefono],
     correo: [reglas.correo],
+    residencia: [],
     beneficios: [(v) => (v.trim() ? "" : "Escribe al menos un beneficio.")],
   });
   if (!datos) return toast("Revisa los campos marcados.", true);
@@ -340,6 +370,8 @@ $("#form-beneficiario").addEventListener("submit", async (e) => {
     const { monto, ...pagador } = state.pago;
     const registro = await DB.crear({
       monto,
+      doble: CONFIG.promoDoble,       // guarda si la promo estaba activa al crear
+      plantilla: monto === 1000 ? "green" : "red",
       pagador,
       beneficiario,
       beneficios: beneficios.split("\n").map((s) => s.trim()).filter(Boolean),
@@ -349,7 +381,15 @@ $("#form-beneficiario").addEventListener("submit", async (e) => {
     $(".tab[data-tab='beneficiario']").classList.add("is-done");
     await mostrarGiftcard(registro);
     actualizarSiguiente();
-    toast(`Giftcard ${registro.id} creada con éxito.`);
+
+    const sync = await enviarAGoogleSheets(registro);
+    if (sync.enviado) {
+      toast(`Giftcard ${registro.id} creada y guardada en Google Sheets.`);
+    } else if (sync.error) {
+      toast(`Giftcard ${registro.id} creada, pero no se pudo enviar a Google Sheets.`, true);
+    } else {
+      toast(`Giftcard ${registro.id} creada con éxito.`);
+    }
   } catch (err) {
     console.error("Error al guardar la giftcard:", err);
     toast(mensajeError(err), true);
@@ -364,6 +404,7 @@ async function mostrarGiftcard(r) {
   const url = urlBienvenida(r);
   await dibujarGiftcard($("#gc-canvas"), r, url);
 
+  const vence = vencimientoDe(r);
   $("#gc-codigo").textContent = r.id;
   $("#gc-fecha").textContent = fecha(r.creado);
   $("#qr-url").value = url;
@@ -379,11 +420,13 @@ async function mostrarGiftcard(r) {
       ${p.identidad ? `<p>ID ${esc(p.identidad)}</p>` : ""}
       ${p.telefono ? `<p>${esc(p.telefono)}</p>` : ""}
       ${p.correo ? `<p>${esc(p.correo)}</p>` : ""}
+      ${p.residencia ? `<p>${esc(p.residencia)}</p>` : ""}
     </div>`;
   $("#gc-detalles").innerHTML =
     persona("Beneficiario", r.beneficiario) +
     persona("Pagado por", r.pagador) +
     `<div><h4>Monto</h4><p class="accent"><strong>${lempiras(r.monto)}</strong></p></div>` +
+    `<div><h4>Válida hasta</h4><p>${vence ? fecha(vence, false) : "—"}${estaVencida(vence) ? ' · <b class="accent">Vencida</b>' : ""}</p></div>` +
     `<div><h4>Comprobante</h4><p><button type="button" class="btn btn--secondary btn--sm" id="gc-ver-voucher">Ver comprobante</button></p></div>` +
     (r.mensaje ? `<div class="full"><h4>Mensaje</h4><p>${esc(r.mensaje)}</p></div>` : "");
   $("#gc-ver-voucher").addEventListener("click", () => verVoucher(r));
@@ -401,6 +444,7 @@ function mensaje(r) {
     `¡Hola ${primerNombre(r.beneficiario.nombre)}! 🎁\n` +
     `${r.pagador.nombre} te ha regalado una Giftcard de ${CONFIG.empresa} por ${lempiras(r.monto)}.\n` +
     `Código: ${r.id}\n` +
+    `Válida hasta: ${fecha(vencimientoDe(r), false)}\n` +
     (urlEsPublica() ? `Descubre tu regalo aquí: ${urlBienvenida(r)}\n` : "") +
     `¡Que la disfrutes!`
   );
@@ -498,7 +542,8 @@ let cache = [];
 async function renderHistorial() {
   cache = await DB.todos();
   $("#hist-cantidad").textContent = cache.length;
-  $("#hist-total").textContent = lempiras(cache.reduce((s, r) => s + Number(r.monto || 0), 0));
+  // El total acumula el monto efectivo (ya doble si la promo estaba activa)
+  $("#hist-total").textContent = lempiras(cache.reduce((s, r) => s + montoEfectivo(r), 0));
   pintarLista();
 }
 
@@ -507,16 +552,26 @@ function pintarLista() {
   const lista = cache.filter((r) =>
     !q ||
     [r.id, r.pagador.nombre, r.beneficiario.nombre, r.beneficiario.identidad, r.pagador.identidad,
-     r.beneficiario.telefono, r.pagador.telefono]
+     r.beneficiario.telefono, r.pagador.telefono, r.beneficiario.residencia, r.pagador.residencia]
       .filter(Boolean).join(" ").toLowerCase().includes(q)
   );
   $("#hist-lista").innerHTML = lista.length
-    ? lista.map((r) => `
+    ? lista.map((r) => {
+        const efectivo = montoEfectivo(r);
+        const montoLabel = r.doble
+          ? `${lempiras(efectivo)} <span class="badge-bono" title="Saldo doble: ${lempiras(r.monto)} base + ${lempiras(r.monto)} bono">🎉 ×2</span>`
+          : lempiras(efectivo);
+        const montoSubLabel = r.doble
+          ? `<span class="text-muted small"> · pagado ${lempiras(r.monto)} + bono ${lempiras(r.monto)}</span>`
+          : "";
+        return `
       <div class="hist-item">
         <div class="hist-item__top">
           <div>
-            <div class="hist-item__title">${esc(r.beneficiario.nombre)} · ${lempiras(r.monto)}</div>
-            <div class="hist-item__sub">De ${esc(r.pagador.nombre)} · ${fecha(r.creado)}</div>
+            <div class="hist-item__title">${esc(r.beneficiario.nombre)} · ${montoLabel}</div>
+            <div class="hist-item__sub">De ${esc(r.pagador.nombre)} · ${fecha(r.creado)} · ${
+              estaVencida(vencimientoDe(r)) ? '<b class="accent">Vencida</b>' : `Vence ${fecha(vencimientoDe(r), false)}`
+            }${montoSubLabel}</div>
           </div>
           <span class="pill">${esc(r.id)}</span>
         </div>
@@ -525,7 +580,8 @@ function pintarLista() {
           <button class="btn btn--secondary btn--sm" data-accion="voucher" data-id="${esc(r.id)}">Comprobante</button>
           <button class="btn btn--danger btn--sm" data-accion="eliminar" data-id="${esc(r.id)}">Eliminar</button>
         </div>
-      </div>`).join("")
+      </div>`;
+      }).join("")
     : `<p class="empty">${cache.length ? "Sin resultados para la búsqueda." : "Aún no hay giftcards registradas."}</p>`;
 }
 
@@ -545,7 +601,12 @@ $("#hist-lista").addEventListener("click", async (e) => {
       state.actual = null;
       $(".tab[data-tab='giftcard']").disabled = true;
     }
-    toast(`Giftcard ${r.id} eliminada.`);
+    const sync = await eliminarDeGoogleSheets(r.id);
+    if (sync.error) {
+      toast(`Giftcard ${r.id} eliminada localmente, pero no se pudo borrar de Google Sheets.`, true);
+    } else {
+      toast(`Giftcard ${r.id} eliminada.`);
+    }
     renderHistorial();
   }
 });
@@ -554,15 +615,19 @@ $("#hist-lista").addEventListener("click", async (e) => {
 const COLUMNAS_EXCEL = [
   { titulo: "Código", ancho: 14 },
   { titulo: "Fecha", ancho: 22 },
+  { titulo: "Válida hasta", ancho: 22 },
+  { titulo: "Estado", ancho: 12 },
   { titulo: "Monto (L)", ancho: 13, numero: true },
   { titulo: "Pagador", ancho: 24 },
   { titulo: "ID pagador", ancho: 18 },
   { titulo: "Tel pagador", ancho: 14 },
   { titulo: "Correo pagador", ancho: 26 },
+  { titulo: "Residencia pagador", ancho: 30 },
   { titulo: "Beneficiario", ancho: 24 },
   { titulo: "ID beneficiario", ancho: 18 },
   { titulo: "Tel beneficiario", ancho: 14 },
   { titulo: "Correo beneficiario", ancho: 26 },
+  { titulo: "Residencia beneficiario", ancho: 30 },
   { titulo: "Mensaje", ancho: 40 },
   { titulo: "Enlace QR", ancho: 50 },
 ];
@@ -662,14 +727,32 @@ function crearZip(archivos) {
   });
 }
 
+function filaRegistro(r) {
+  const vence = vencimientoDe(r);
+  return [
+    r.id,
+    fecha(r.creado),
+    vence ? fecha(vence, false) : "",
+    estaVencida(vence) ? "Vencida" : "Vigente",
+    Number(r.monto) || 0,
+    r.pagador.nombre,
+    r.pagador.identidad,
+    r.pagador.telefono,
+    r.pagador.correo,
+    r.pagador.residencia,
+    r.beneficiario.nombre,
+    r.beneficiario.identidad,
+    r.beneficiario.telefono,
+    r.beneficiario.correo,
+    r.beneficiario.residencia,
+    r.mensaje,
+    urlBienvenida(r),
+  ];
+}
+
 function archivoExcel(registros) {
   const encabezados = COLUMNAS_EXCEL.map((c) => c.titulo);
-  const filas = registros.map((r) => [
-    r.id, fecha(r.creado), Number(r.monto) || 0,
-    r.pagador.nombre, r.pagador.identidad, r.pagador.telefono, r.pagador.correo,
-    r.beneficiario.nombre, r.beneficiario.identidad, r.beneficiario.telefono, r.beneficiario.correo,
-    r.mensaje, urlBienvenida(r),
-  ]);
+  const filas = registros.map(filaRegistro);
 
   const filaXml = (valores, indice, estilos) =>
     `<row r="${indice}">` +
@@ -744,6 +827,47 @@ function archivoExcel(registros) {
   ]);
 }
 
+/* ---------------- Google Sheets ---------------- */
+async function sincronizarGoogleSheets(payload) {
+  const webhookUrl = CONFIG.googleSheets && CONFIG.googleSheets.webhookUrl
+    ? CONFIG.googleSheets.webhookUrl.trim()
+    : "";
+  if (!webhookUrl) return { enviado: false, error: false };
+
+  try {
+    await fetch(webhookUrl, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+    });
+    return { enviado: true, error: false };
+  } catch (err) {
+    console.error("Error al sincronizar con Google Sheets:", err);
+    return { enviado: false, error: true };
+  }
+}
+
+const enviarAGoogleSheets = (registro) => sincronizarGoogleSheets({
+  accion: "crear",
+  encabezados: COLUMNAS_EXCEL.map((c) => c.titulo),
+  fila: filaRegistro(registro),
+});
+
+const eliminarDeGoogleSheets = (id) => sincronizarGoogleSheets({
+  accion: "eliminar",
+  id,
+});
+
+const limpiarGoogleSheets = () => sincronizarGoogleSheets({
+  accion: "eliminarTodo",
+});
+
+const btnVerSheets = $("#btn-ver-sheets");
+if (btnVerSheets && CONFIG.googleSheets && CONFIG.googleSheets.urlHoja) {
+  btnVerSheets.href = CONFIG.googleSheets.urlHoja;
+}
+
 $("#btn-exportar").addEventListener("click", () => {
   if (!cache.length) return toast("No hay datos para exportar.", true);
   try {
@@ -777,12 +901,17 @@ $("#btn-borrar-todo").addEventListener("click", () => {
     btn.textContent = "Borrando…";
     try {
       await DB.eliminarTodo();
+      const sync = await limpiarGoogleSheets();
       cerrarModal();
       $("#hist-buscar").value = "";
       await renderHistorial();
       reiniciarFlujo();
       actualizarSiguiente();
-      toast("Se borraron todas las giftcards. El correlativo se reinició.");
+      if (sync.error) {
+        toast("Se borraron las giftcards localmente, pero no se pudo limpiar Google Sheets.", true);
+      } else {
+        toast("Se borraron todas las giftcards. El correlativo se reinició.");
+      }
     } catch (err) {
       console.error("Error al borrar el historial:", err);
       btn.disabled = false;
@@ -794,4 +923,4 @@ $("#btn-borrar-todo").addEventListener("click", () => {
 
 /* ---------------- Inicio ---------------- */
 DB.open().then(actualizarSiguiente).catch(() => toast("Tu navegador no permite guardar datos (IndexedDB).", true));
-cargarPlantilla().catch((e) => toast(e.message, true));
+precargarPlantillas().catch((e) => toast(e.message, true));

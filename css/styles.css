@@ -217,6 +217,12 @@ textarea:focus-visible {
   box-shadow: var(--shadow-soft);
 }
 .box--ok b { color: var(--gold-light); }
+.box--warn {
+  background: #fdf0f0;
+  border-color: var(--red);
+  color: var(--red-hover);
+  font-weight: 600;
+}
 .box--summary { display: flex; flex-direction: column; gap: 8px; font-size: 0.93rem; }
 .box--summary .row { display: flex; justify-content: space-between; gap: 10px; }
 .box--summary .row span:first-child { color: var(--olive); }
@@ -235,7 +241,7 @@ textarea:focus-visible {
 .req { color: var(--red); }
 .opt { color: var(--olive-soft); font-weight: 400; font-size: 0.78rem; }
 
-input[type="text"], input[type="tel"], input[type="email"], input[type="number"], input[type="search"], textarea {
+input[type="text"], input[type="tel"], input[type="email"], input[type="number"], input[type="search"], textarea, select {
   width: 100%;
   font: 500 0.98rem "Figtree", sans-serif;
   color: var(--forest);
@@ -245,14 +251,22 @@ input[type="text"], input[type="tel"], input[type="email"], input[type="number"]
   padding: 12px 14px;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23113413' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 38px;
+}
 textarea { resize: vertical; line-height: 1.4; }
 input::placeholder, textarea::placeholder { color: #9a9483; }
-input:focus, textarea:focus {
+input:focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(212, 161, 55, 0.22);
 }
-.field.has-error input, .field.has-error textarea, .field.has-error .dropzone { border-color: var(--red); }
+.field.has-error input, .field.has-error textarea, .field.has-error select, .field.has-error .dropzone { border-color: var(--red); }
 .error { color: var(--red); font-size: 0.8rem; min-height: 0; }
 .error:empty { display: none; }
 
@@ -482,4 +496,29 @@ input:focus, textarea:focus {
   .modal__actions { flex-direction: column-reverse; }
   .modal__actions .btn { width: 100%; }
   .welcome-hero h1 { font-size: 1.7rem; }
+}
+
+/* ── Promo saldo doble ───────────────────────────────────────────────────── */
+.badge-bono {
+  display: inline-block;
+  font-size: 0.72em;
+  font-weight: 700;
+  background: #fff8e1;
+  color: #8a6410;
+  border: 1.5px solid #d4a137;
+  border-radius: 20px;
+  padding: 1px 8px;
+  vertical-align: middle;
+  margin-left: 4px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.text-muted {
+  color: var(--olive-soft, #6b7f52);
+}
+
+.text-muted.small,
+.small {
+  font-size: 0.82em;
 }

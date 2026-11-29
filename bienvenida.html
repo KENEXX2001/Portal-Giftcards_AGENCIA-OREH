@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#113413" />
   <meta name="robots" content="noindex" />
   <title>¡Tienes un regalo! · Agencia Oreh</title>
-  <link rel="icon" type="image/png" href="../assets/favicon/gift-card_icon.png" />
-  <link rel="apple-touch-icon" href="../assets/favicon/gift-card_icon.png" />
+  <link rel="icon" type="image/png" href="assets/favicon/gift-card_icon.png" />
+  <link rel="apple-touch-icon" href="assets/favicon/gift-card_icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Roboto:ital,wght@0,400;0,500;1,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div class="page">
@@ -26,6 +26,8 @@
       </header>
 
       <main class="sheet">
+        <div class="box box--warn" id="w-vencida" hidden></div>
+
         <div class="box value-box">
           <div class="label">Valor de tu regalo</div>
           <div class="amount" id="w-monto"></div>
@@ -49,8 +51,10 @@
         <div class="box info-grid">
           <div><span>A nombre de</span><b id="w-titular"></b></div>
           <div><span>Emitida</span><b id="w-fecha"></b></div>
+          <div><span>Válida hasta</span><b id="w-vence"></b></div>
           <div><span>Código</span><b id="w-codigo2"></b></div>
-          <div><span>Valor</span><b id="w-monto2"></b></div>
+          <div><span>Valor disponible</span><b id="w-monto2"></b></div>
+          <div id="w-desglose-bono" hidden><span>Desglose del saldo</span><b></b></div>
         </div>
 
         <h2 class="section-title">¿Cómo la canjeo?</h2>
@@ -78,9 +82,9 @@
 
   <canvas class="confetti" id="confetti"></canvas>
 
-  <script src="../assets/giftcard-template.js"></script>
-  <script src="../assets/qrcode.js"></script>
-  <script src="../js/core.js"></script>
-  <script src="../js/bienvenida.js"></script>
+  <script src="assets/giftcard-template.js"></script>
+  <script src="assets/qrcode.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/bienvenida.js"></script>
 </body>
 </html>

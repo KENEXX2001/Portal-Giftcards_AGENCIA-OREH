@@ -3,10 +3,8 @@
 ## Estructura
 
 ```
-index.html                  → Redirige a html/index.html (para abrir desde la raíz)
-html/
-  index.html                → Gestor de giftcards
-  bienvenida.html           → Página que se abre al escanear el QR
+index.html                  → Gestor de giftcards
+bienvenida.html             → Página que se abre al escanear el QR
 css/
   styles.css                → Estilos de ambas páginas
 js/
@@ -36,24 +34,31 @@ La distribución sigue la regla 60-30-10: 60% crema/blanco, 30% verdes y
 
 ## Rutas
 
-Las páginas están en `html/`, por eso sus referencias suben un nivel:
+Las páginas están en la raíz, por eso sus referencias son directas:
 
-- CSS: `../css/styles.css`
-- JavaScript: `../js/...`
-- Recursos: `../assets/...`
+- CSS: `css/styles.css`
+- JavaScript: `js/...`
+- Recursos: `assets/...`
 
-La página de bienvenida se resuelve como `bienvenida.html` junto a `index.html`
-(ambas están en `html/`).
+La página de bienvenida se resuelve como `bienvenida.html` junto a `index.html`.
+
+## Correlativo y vigencia
+
+- Formato: `AO-2026-A0001`. El año se detecta automáticamente al crear la giftcard.
+- Cada serie admite 1,000 códigos: `A0001`–`A1000`, luego `B0001`–`B1000`, y así hasta `Z1000`.
+- Cada giftcard guarda su fecha de creación y `validoHasta` (4 meses después).
+- Al escanear el QR, la página de bienvenida muestra la fecha límite y avisa si la giftcard ya venció.
 
 ## Publicación
 
-Si subes el proyecto a un hosting, abre el gestor desde la raíz (redirige solo)
-o directamente desde `/html/index.html`.
+Si subes el proyecto a un hosting (Vercel, Netlify, etc.), publica la raíz del
+proyecto: `/` sirve `index.html` y `/bienvenida.html` queda disponible para el QR.
+No hace falta build ni configuración adicional.
 
 En `js/core.js` puedes configurar:
 
 ```js
-urlPublica: "https://tu-sitio.com/html/"
+urlPublica: "https://tu-sitio.com/"
 ```
 
 Debe apuntar a la carpeta que contiene `bienvenida.html`. Si se deja vacía, el QR
