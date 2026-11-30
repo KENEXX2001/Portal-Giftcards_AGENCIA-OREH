@@ -18,3 +18,9 @@ Thumbs.db
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+# BD
+supabase
+/supabase
+enable_public_portal.sql
+schema.sql

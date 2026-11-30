@@ -241,7 +241,7 @@ textarea:focus-visible {
 .req { color: var(--red); }
 .opt { color: var(--olive-soft); font-weight: 400; font-size: 0.78rem; }
 
-input[type="text"], input[type="tel"], input[type="email"], input[type="number"], input[type="search"], textarea, select {
+input[type="text"], input[type="tel"], input[type="email"], input[type="number"], input[type="search"], input[type="date"], textarea, select {
   width: 100%;
   font: 500 0.98rem "Figtree", sans-serif;
   color: var(--forest);
@@ -370,7 +370,97 @@ input:focus, textarea:focus, select:focus {
 .summary-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .summary-row div { display: flex; flex-direction: column; gap: 2px; }
 .summary-row strong { font-family: "Fraunces", Georgia, serif; font-size: 1.4rem; color: var(--forest); }
-.search { margin-bottom: 12px; }
+.search { margin-bottom: 10px; }
+.hist-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.hist-filters select {
+  width: auto;
+  min-width: 170px;
+  padding: 9px 36px 9px 12px;
+  font-size: 0.9rem;
+}
+.hist-date-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+.hist-date-group[hidden],
+.hist-filters [hidden],
+.hist-pagination[hidden] {
+  display: none;
+}
+.hist-date-group input[type="date"] {
+  padding: 8px 11px;
+  font-size: 0.9rem;
+}
+.hist-date-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 140px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--olive);
+}
+.hist-date-label input[type="date"] {
+  min-width: 0;
+}
+.hist-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.hist-pagination__info {
+  font-size: 0.84rem;
+  color: var(--olive);
+}
+.hist-pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hist-page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--white);
+  color: var(--forest);
+  font: 600 0.85rem "Figtree", sans-serif;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.hist-page-btn:hover:not(:disabled):not(.is-active) {
+  background: var(--cream);
+  border-color: var(--gold);
+}
+.hist-page-btn.is-active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: var(--gold-light);
+}
+.hist-page-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.hist-page-ellipsis {
+  color: var(--olive);
+  font-size: 0.85rem;
+  padding: 0 2px;
+}
 .hist-list { display: flex; flex-direction: column; gap: 10px; }
 .hist-item {
   background: var(--box);
@@ -496,6 +586,11 @@ input:focus, textarea:focus, select:focus {
   .modal__actions { flex-direction: column-reverse; }
   .modal__actions .btn { width: 100%; }
   .welcome-hero h1 { font-size: 1.7rem; }
+  .hist-filters select { width: 100%; }
+  .hist-date-group { width: 100%; }
+  .hist-date-group--range { flex-direction: column; align-items: stretch; }
+  .hist-pagination { flex-direction: column; align-items: stretch; text-align: center; }
+  .hist-pagination__controls { justify-content: center; }
 }
 
 /* ── Promo saldo doble ───────────────────────────────────────────────────── */

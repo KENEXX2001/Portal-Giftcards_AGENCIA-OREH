@@ -15,7 +15,12 @@ const CONFIG = {
   // conservan su propio flag y se siguen mostrando correctamente.
   promoDoble: true,
 
-  // URL pública de la carpeta que contiene bienvenida.html (ej. "https://giftcards-oreh.vercel.app/").
+  // Muestra el apartado "Enlace del QR" en la pestaña Giftcard.
+  mostrarEnlaceQR: false,
+
+  // Muestra (true) o esconde (false) las opciones para eliminar giftcards y borrar todo el historial.
+  mostrarOpcionesBorrar: false,
+
   // Si se deja vacía se usa la dirección desde donde se abre el gestor.
   // IMPORTANTE: el QR solo funcionará en celulares si la app está publicada en internet.
   urlPublica: "",

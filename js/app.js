@@ -124,6 +124,9 @@ const DB = {
   },
 };
 
+/* ---------------- Selección de almacenamiento (Supabase o IndexedDB) ---------------- */
+const Store = (typeof SupaDB !== "undefined" && SupaDB.disponible()) ? SupaDB : DB;
+
 /* ---------------- Estado ---------------- */
 const state = {
   voucher: null,   // { blob, tipo, nombre }
@@ -133,7 +136,7 @@ const state = {
 
 async function actualizarSiguiente() {
   try {
-    const n = await DB.siguiente();
+    const n = await Store.siguiente();
     $("#hero-siguiente").textContent = n > 26 * CONFIG.porSerie ? "Límite" : formatCodigo(n);
   } catch (_) {}
 }
@@ -368,7 +371,7 @@ $("#form-beneficiario").addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     const { monto, ...pagador } = state.pago;
-    const registro = await DB.crear({
+    const registro = await Store.crear({
       monto,
       doble: CONFIG.promoDoble,       // guarda si la promo estaba activa al crear
       plantilla: monto === 1000 ? "green" : "red",
@@ -409,6 +412,7 @@ async function mostrarGiftcard(r) {
   $("#gc-fecha").textContent = fecha(r.creado);
   $("#qr-url").value = url;
   $("#btn-abrir").href = url;
+  $("#qr-enlace-section").style.display = CONFIG.mostrarEnlaceQR ? "" : "none";
   $("#qr-aviso").innerHTML = urlEsPublica()
     ? "Al escanear el QR se abre esta página de bienvenida personalizada:"
     : "⚠ La app no está publicada en internet, así que el QR apunta a este equipo y <b>no abrirá en otros celulares</b>. " +
@@ -525,38 +529,156 @@ function cerrarModal() {
 $$("[data-close]").forEach((el) => el.addEventListener("click", cerrarModal));
 document.addEventListener("keydown", (e) => e.key === "Escape" && cerrarModal());
 
-function verVoucher(r) {
+async function verVoucher(r) {
   if (!r.voucher) return toast("Esta giftcard no tiene comprobante.", true);
-  modalUrl = URL.createObjectURL(r.voucher.blob);
+  let url;
+  if (r.voucher.blob) {
+    modalUrl = URL.createObjectURL(r.voucher.blob);
+    url = modalUrl;
+  } else if (r.voucher.path && typeof SupaDB !== "undefined") {
+    try {
+      url = await SupaDB.obtenerUrlVoucher(r.voucher.path);
+    } catch (err) {
+      console.error("Error al obtener comprobante:", err);
+      return toast("No se pudo cargar el comprobante desde Supabase.", true);
+    }
+  } else {
+    return toast("Esta giftcard no tiene comprobante disponible.", true);
+  }
   const cuerpo = r.voucher.tipo === "application/pdf"
-    ? `<iframe src="${modalUrl}" title="Comprobante"></iframe>`
-    : `<img src="${modalUrl}" alt="Comprobante" />`;
+    ? `<iframe src="${url}" title="Comprobante"></iframe>`
+    : `<img src="${url}" alt="Comprobante" />`;
   abrirModal(
     `<h3>Comprobante · ${esc(r.id)}</h3>${cuerpo}` +
-    `<a class="btn btn--secondary btn--block" href="${modalUrl}" download="comprobante-${esc(r.id)}">Descargar comprobante</a>`
+    `<a class="btn btn--secondary btn--block" href="${url}" target="_blank" rel="noopener" download="comprobante-${esc(r.id)}">Descargar comprobante</a>`
   );
 }
 
 /* ---------------- Historial ---------------- */
+const HISTORIAL_POR_PAGINA = 5;
 let cache = [];
+let histPaginaActual = 1;
+
+function fechaLocalISO(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function coincideFiltroFecha(r) {
+  const modo = $("#hist-fecha-modo").value;
+  if (modo === "todas") return true;
+  const f = fechaLocalISO(r.creado);
+  if (!f) return false;
+  if (modo === "unica") {
+    const unica = $("#hist-fecha-unica").value;
+    return !unica || f === unica;
+  }
+  if (modo === "rango") {
+    const desde = $("#hist-fecha-desde").value;
+    const hasta = $("#hist-fecha-hasta").value;
+    if (desde && f < desde) return false;
+    if (hasta && f > hasta) return false;
+    return true;
+  }
+  return true;
+}
+
+function actualizarControlesFecha() {
+  const modo = $("#hist-fecha-modo").value;
+  $("#hist-wrap-unica").hidden = modo !== "unica";
+  $("#hist-wrap-rango").hidden = modo !== "rango";
+  $("#btn-limpiar-filtros").hidden = modo === "todas";
+
+  const desdeEl = $("#hist-fecha-desde");
+  const hastaEl = $("#hist-fecha-hasta");
+  hastaEl.min = desdeEl.value || "";
+  desdeEl.max = hastaEl.value || "";
+}
+
+function construirBotonesPagina(actual, total) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const paginas = new Set([1, total, actual - 1, actual, actual + 1]);
+  const ordenadas = [...paginas].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const resultado = [];
+  for (let i = 0; i < ordenadas.length; i++) {
+    if (i > 0 && ordenadas[i] - ordenadas[i - 1] > 1) resultado.push("...");
+    resultado.push(ordenadas[i]);
+  }
+  return resultado;
+}
+
+function pintarPaginacion(total, totalPaginas, inicio, cantidadEnPagina) {
+  const nav = $("#hist-paginacion");
+  if (!total) {
+    nav.hidden = true;
+    nav.innerHTML = "";
+    return;
+  }
+  nav.hidden = false;
+  const desde = inicio + 1;
+  const hasta = inicio + cantidadEnPagina;
+  const info = `<span class="hist-pagination__info">Mostrando ${desde}–${hasta} de ${total}</span>`;
+  if (totalPaginas <= 1) {
+    nav.innerHTML = info;
+    return;
+  }
+  const items = construirBotonesPagina(histPaginaActual, totalPaginas).map((p) =>
+    p === "..."
+      ? `<span class="hist-page-ellipsis" aria-hidden="true">…</span>`
+      : `<button type="button" class="hist-page-btn${p === histPaginaActual ? " is-active" : ""}" data-pagina="${p}"${p === histPaginaActual ? ' aria-current="page"' : ""}>${p}</button>`
+  ).join("");
+  nav.innerHTML = `
+    ${info}
+    <div class="hist-pagination__controls">
+      <button type="button" class="hist-page-btn" data-pagina="${histPaginaActual - 1}"${histPaginaActual <= 1 ? " disabled" : ""} aria-label="Página anterior">‹</button>
+      ${items}
+      <button type="button" class="hist-page-btn" data-pagina="${histPaginaActual + 1}"${histPaginaActual >= totalPaginas ? " disabled" : ""} aria-label="Página siguiente">›</button>
+    </div>`;
+}
+
 async function renderHistorial() {
-  cache = await DB.todos();
+  try {
+    cache = await Store.todos();
+  } catch (err) {
+    console.error("Error al cargar historial:", err);
+    toast("No se pudo cargar el historial desde la base de datos.", true);
+    cache = [];
+  }
   $("#hist-cantidad").textContent = cache.length;
   // El total acumula el monto efectivo (ya doble si la promo estaba activa)
   $("#hist-total").textContent = lempiras(cache.reduce((s, r) => s + montoEfectivo(r), 0));
+  const mostrarBorrar = CONFIG.mostrarOpcionesBorrar !== false;
+  $("#btn-borrar-todo").style.display = mostrarBorrar ? "" : "none";
+  $("#hint-borrar-todo").style.display = mostrarBorrar ? "" : "none";
+  actualizarControlesFecha();
   pintarLista();
 }
 
 function pintarLista() {
   const q = $("#hist-buscar").value.trim().toLowerCase();
-  const lista = cache.filter((r) =>
-    !q ||
-    [r.id, r.pagador.nombre, r.beneficiario.nombre, r.beneficiario.identidad, r.pagador.identidad,
-     r.beneficiario.telefono, r.pagador.telefono, r.beneficiario.residencia, r.pagador.residencia]
-      .filter(Boolean).join(" ").toLowerCase().includes(q)
-  );
-  $("#hist-lista").innerHTML = lista.length
-    ? lista.map((r) => {
+  const lista = cache.filter((r) => {
+    const coincideTexto = !q ||
+      [r.id, r.pagador.nombre, r.beneficiario.nombre, r.beneficiario.identidad, r.pagador.identidad,
+       r.beneficiario.telefono, r.pagador.telefono, r.beneficiario.residencia, r.pagador.residencia]
+        .filter(Boolean).join(" ").toLowerCase().includes(q);
+    return coincideTexto && coincideFiltroFecha(r);
+  });
+
+  const totalPaginas = Math.max(1, Math.ceil(lista.length / HISTORIAL_POR_PAGINA));
+  if (histPaginaActual > totalPaginas) histPaginaActual = totalPaginas;
+  if (histPaginaActual < 1) histPaginaActual = 1;
+
+  const inicio = (histPaginaActual - 1) * HISTORIAL_POR_PAGINA;
+  const paginaItems = lista.slice(inicio, inicio + HISTORIAL_POR_PAGINA);
+
+  $("#hist-lista").innerHTML = paginaItems.length
+    ? paginaItems.map((r) => {
         const efectivo = montoEfectivo(r);
         const montoLabel = r.doble
           ? `${lempiras(efectivo)} <span class="badge-bono" title="Saldo doble: ${lempiras(r.monto)} base + ${lempiras(r.monto)} bono">🎉 ×2</span>`
@@ -578,25 +700,64 @@ function pintarLista() {
         <div class="hist-item__actions">
           <button class="btn btn--gold btn--sm" data-accion="ver" data-id="${esc(r.id)}">Ver giftcard</button>
           <button class="btn btn--secondary btn--sm" data-accion="voucher" data-id="${esc(r.id)}">Comprobante</button>
-          <button class="btn btn--danger btn--sm" data-accion="eliminar" data-id="${esc(r.id)}">Eliminar</button>
+          ${CONFIG.mostrarOpcionesBorrar !== false ? `<button class="btn btn--danger btn--sm" data-accion="eliminar" data-id="${esc(r.id)}">Eliminar</button>` : ""}
         </div>
       </div>`;
       }).join("")
-    : `<p class="empty">${cache.length ? "Sin resultados para la búsqueda." : "Aún no hay giftcards registradas."}</p>`;
+    : `<p class="empty">${cache.length ? "Sin resultados para los filtros aplicados." : "Aún no hay giftcards registradas."}</p>`;
+
+  pintarPaginacion(lista.length, totalPaginas, inicio, paginaItems.length);
 }
 
-$("#hist-buscar").addEventListener("input", pintarLista);
+$("#hist-buscar").addEventListener("input", () => {
+  histPaginaActual = 1;
+  pintarLista();
+});
+
+$("#hist-fecha-modo").addEventListener("change", () => {
+  histPaginaActual = 1;
+  actualizarControlesFecha();
+  pintarLista();
+});
+
+["#hist-fecha-unica", "#hist-fecha-desde", "#hist-fecha-hasta"].forEach((sel) => {
+  $(sel).addEventListener("change", () => {
+    histPaginaActual = 1;
+    actualizarControlesFecha();
+    pintarLista();
+  });
+});
+
+$("#btn-limpiar-filtros").addEventListener("click", () => {
+  $("#hist-fecha-modo").value = "todas";
+  $("#hist-fecha-unica").value = "";
+  $("#hist-fecha-desde").value = "";
+  $("#hist-fecha-hasta").value = "";
+  histPaginaActual = 1;
+  actualizarControlesFecha();
+  pintarLista();
+});
+
+$("#hist-paginacion").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-pagina]");
+  if (!btn || btn.disabled) return;
+  const pagina = Number(btn.dataset.pagina);
+  if (!Number.isFinite(pagina) || pagina === histPaginaActual) return;
+  histPaginaActual = pagina;
+  pintarLista();
+});
 
 $("#hist-lista").addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-accion]");
   if (!btn) return;
-  const r = await DB.obtener(btn.dataset.id);
+  const r = await Store.obtener(btn.dataset.id);
   if (!r) return;
   if (btn.dataset.accion === "ver") mostrarGiftcard(r);
   if (btn.dataset.accion === "voucher") verVoucher(r);
   if (btn.dataset.accion === "eliminar" &&
+      CONFIG.mostrarOpcionesBorrar !== false &&
       confirm(`¿Eliminar la giftcard ${r.id}? El correlativo no se volverá a usar.`)) {
-    await DB.eliminar(r.id);
+    await Store.eliminar(r.id);
     if (state.actual && state.actual.id === r.id) {
       state.actual = null;
       $(".tab[data-tab='giftcard']").disabled = true;
@@ -881,6 +1042,7 @@ $("#btn-exportar").addEventListener("click", () => {
 });
 
 $("#btn-borrar-todo").addEventListener("click", () => {
+  if (CONFIG.mostrarOpcionesBorrar === false) return;
   const n = cache.length;
   const detalle = n
     ? `Se eliminarán ${n} giftcard${n === 1 ? "" : "s"} junto con sus comprobantes. `
@@ -900,7 +1062,7 @@ $("#btn-borrar-todo").addEventListener("click", () => {
     btn.disabled = true;
     btn.textContent = "Borrando…";
     try {
-      await DB.eliminarTodo();
+      await Store.eliminarTodo();
       const sync = await limpiarGoogleSheets();
       cerrarModal();
       $("#hist-buscar").value = "";
@@ -922,5 +1084,5 @@ $("#btn-borrar-todo").addEventListener("click", () => {
 });
 
 /* ---------------- Inicio ---------------- */
-DB.open().then(actualizarSiguiente).catch(() => toast("Tu navegador no permite guardar datos (IndexedDB).", true));
+Store.open().then(actualizarSiguiente).catch(() => toast("No se pudo conectar con la base de datos.", true));
 precargarPlantillas().catch((e) => toast(e.message, true));
