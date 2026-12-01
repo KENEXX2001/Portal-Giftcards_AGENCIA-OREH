@@ -168,11 +168,17 @@
 
         <div class="share">
           <button type="button" class="btn btn--primary" id="btn-descargar">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             Descargar
           </button>
-          <button type="button" class="btn btn--whatsapp" id="btn-whatsapp">WhatsApp</button>
-          <button type="button" class="btn btn--secondary" id="btn-correo">Correo</button>
+          <button type="button" class="btn btn--gold" id="btn-compartir-enlace">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg>
+            Compartir enlace
+          </button>
+          <button type="button" class="btn btn--secondary" id="btn-copiar-enlace">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span class="btn-text">Copiar enlace</span>
+          </button>
         </div>
         <p class="hint" id="share-hint"></p>
 
@@ -199,7 +205,8 @@
       <section class="panel" id="panel-historial" role="tabpanel">
         <div class="box summary-row">
           <div><span class="muted">Giftcards emitidas</span><strong id="hist-cantidad">0</strong></div>
-          <div><span class="muted">Total</span><strong class="accent" id="hist-total">L 0.00</strong></div>
+          <div><span class="muted">Total canjeado</span><strong id="hist-canjeado">L 0.00</strong></div>
+          <div><span class="muted">Saldo disponible</span><strong class="accent" id="hist-total">L 0.00</strong></div>
         </div>
         <input type="search" id="hist-buscar" class="search" placeholder="Buscar por código, nombre, identidad, teléfono o residencia…" />
         <div class="hist-filters">

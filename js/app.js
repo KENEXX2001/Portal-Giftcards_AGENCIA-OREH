@@ -476,64 +476,87 @@ async function mostrarGiftcard(r) {
     (r.mensaje ? `<div class="full"><h4>Mensaje</h4><p>${esc(r.mensaje)}</p></div>` : "");
   $("#gc-ver-voucher").addEventListener("click", () => verVoucher(r));
 
-  const puedeCompartir = navigator.canShare && navigator.canShare({ files: [new File([""], "a.png", { type: "image/png" })] });
+  const puedeCompartir = typeof navigator.share === "function";
   $("#share-hint").textContent = puedeCompartir
-    ? "Al compartir se abrirá el menú del dispositivo con la imagen adjunta."
-    : "En computadora la imagen se descarga y se abre WhatsApp o el correo: solo adjúntala al mensaje.";
+    ? "Descarga la imagen, comparte el enlace en tus apps o cópialo al portapapeles."
+    : "Descarga la imagen o copia el enlace único de la giftcard para compartirlo.";
+
+  const btnCopiarEnlace = $("#btn-copiar-enlace");
+  if (btnCopiarEnlace) {
+    clearTimeout(copiarEnlaceTimer);
+    btnCopiarEnlace.classList.remove("is-copied");
+    const span = btnCopiarEnlace.querySelector(".btn-text");
+    if (span) span.textContent = "Copiar enlace";
+  }
 
   irA("giftcard");
 }
 
-function mensaje(r) {
-  return (
-    `¡Hola ${primerNombre(r.beneficiario.nombre)}! 🎁\n` +
-    `${r.pagador.nombre} te ha regalado una Giftcard de ${CONFIG.empresa} por ${lempiras(r.monto)}.\n` +
-    `Código: ${r.id}\n` +
-    `Válida hasta: ${fecha(vencimientoDe(r), false)}\n` +
-    (urlEsPublica() ? `Descubre tu regalo aquí: ${urlBienvenida(r)}\n` : "") +
-    `¡Que la disfrutes!`
-  );
+async function copiarAlPortapapeles(texto) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return;
+    } catch (_) {}
+  }
+  const input = document.createElement("textarea");
+  input.value = texto;
+  input.setAttribute("readonly", "");
+  input.style.position = "fixed";
+  input.style.opacity = "0";
+  document.body.appendChild(input);
+  input.select();
+  document.execCommand("copy");
+  document.body.removeChild(input);
 }
 
-async function compartir(canal) {
+let copiarEnlaceTimer;
+async function copiarEnlaceGiftcard() {
   const r = state.actual;
   if (!r) return;
-  const file = await giftcardArchivo(r);
-  const texto = mensaje(r);
+  await copiarAlPortapapeles(urlBienvenida(r));
 
-  // Celular (y algunos navegadores de escritorio): compartir con la imagen adjunta
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  const btn = $("#btn-copiar-enlace");
+  const textSpan = btn && btn.querySelector(".btn-text");
+  if (btn && textSpan) {
+    clearTimeout(copiarEnlaceTimer);
+    textSpan.textContent = "¡Copiado!";
+    btn.classList.add("is-copied");
+    copiarEnlaceTimer = setTimeout(() => {
+      textSpan.textContent = "Copiar enlace";
+      btn.classList.remove("is-copied");
+    }, 1500);
+  }
+  toast("Enlace copiado.");
+}
+
+async function compartirEnlace() {
+  const r = state.actual;
+  if (!r) return;
+  const url = urlBienvenida(r);
+  const titulo = `🎁 Giftcard ${CONFIG.empresa} (${r.id})`;
+  const texto =
+    `¡Hola ${primerNombre(r.beneficiario.nombre)}! 🎁 ` +
+    `${r.pagador.nombre} te ha regalado una Giftcard de ${CONFIG.empresa}.`;
+
+  if (typeof navigator.share === "function") {
     try {
-      await navigator.share({ files: [file], title: `Giftcard ${r.id}`, text: texto });
+      await navigator.share({ title: titulo, text: texto, url });
       return;
     } catch (err) {
-      if (err.name === "AbortError") return;
+      if (err && err.name === "AbortError") return;
     }
   }
 
-  // Alternativa: descargar la imagen y abrir WhatsApp / correo con el texto listo
-  descargar(file);
-  if (canal === "whatsapp") {
-    window.open(linkWhatsApp(r.beneficiario.telefono, texto), "_blank");
-  } else {
-    const asunto = `🎁 Tu Giftcard ${CONFIG.empresa} (${r.id})`;
-    window.location.href =
-      `mailto:${encodeURIComponent(r.beneficiario.correo || "")}` +
-      `?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`;
-  }
-  toast("Imagen descargada: adjúntala al mensaje antes de enviarlo.");
+  await copiarAlPortapapeles(url);
+  toast("Enlace copiado para compartir.");
 }
 
 $("#btn-descargar").addEventListener("click", async () => state.actual && descargar(await giftcardArchivo(state.actual)));
-$("#btn-whatsapp").addEventListener("click", () => compartir("whatsapp"));
-$("#btn-correo").addEventListener("click", () => compartir("correo"));
+$("#btn-compartir-enlace").addEventListener("click", compartirEnlace);
+$("#btn-copiar-enlace").addEventListener("click", copiarEnlaceGiftcard);
 $("#btn-copiar").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText($("#qr-url").value);
-  } catch (_) {
-    $("#qr-url").select();
-    document.execCommand("copy");
-  }
+  await copiarAlPortapapeles($("#qr-url").value);
   toast("Enlace copiado.");
 });
 

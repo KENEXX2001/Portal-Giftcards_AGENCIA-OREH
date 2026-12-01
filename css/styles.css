@@ -349,6 +349,12 @@ input:focus, textarea:focus, select:focus {
 }
 .giftcard-preview canvas { display: block; width: 100%; height: auto; }
 .share { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.share .btn { padding: 12px 14px; font-size: 0.9rem; white-space: nowrap; }
+.btn.is-copied {
+  background: var(--green-bg);
+  border-color: var(--green-line);
+  color: var(--forest);
+}
 .hint { color: var(--olive); font-size: 0.8rem; margin: 10px 0 0; text-align: center; }
 
 .link-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
@@ -653,6 +659,7 @@ input:focus, textarea:focus, select:focus {
   .grid, .details { grid-template-columns: 1fr; }
   .summary-row { grid-template-columns: 1fr; }
   .share { grid-template-columns: 1fr 1fr; }
+  .share .btn { padding: 11px 10px; font-size: 0.85rem; }
   .share .btn:first-child { grid-column: 1 / -1; }
   .modal__actions { flex-direction: column-reverse; }
   .modal__actions .btn { width: 100%; }
