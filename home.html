@@ -163,6 +163,13 @@
       color: var(--forest);
     }
 
+    .promo-note {
+      color: #b91c1c;
+      font-weight: 600;
+      font-style: normal;
+      margin-left: 0.25rem;
+    }
+
     /* ---------- Cuentas bancarias ---------- */
     .bank-accounts {
       display: grid;
@@ -175,23 +182,31 @@
       }
     }
     .bank-card {
+      display: flex;
+      flex-direction: column;
       background: var(--white);
       border: 1px solid var(--line);
       border-radius: 12px;
       overflow: hidden;
       box-shadow: 0 4px 12px rgba(17, 52, 19, 0.05);
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-      cursor: zoom-in;
-      padding: 0;
-      text-align: left;
-      font-family: inherit;
     }
     .bank-card:hover {
       transform: translateY(-2px);
       border-color: var(--gold);
       box-shadow: var(--shadow-soft);
     }
-    .bank-card img {
+    .bank-card__media {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      text-align: left;
+      font-family: inherit;
+      cursor: zoom-in;
+    }
+    .bank-card__media img {
       width: 100%;
       height: auto;
       display: block;
@@ -212,6 +227,66 @@
       font-size: 0.72rem;
       color: var(--olive);
       font-weight: 500;
+    }
+    .bank-card__body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid var(--line-soft);
+      background: var(--white);
+      flex: 1;
+    }
+    .bank-account-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--box);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 7px 9px;
+      transition: border-color 0.15s ease;
+    }
+    .bank-account-row:hover {
+      border-color: var(--gold);
+    }
+    .bank-account-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .bank-account-caption {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--olive);
+      line-height: 1.15;
+    }
+    .bank-account-number {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--forest);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+    .bank-visit-btn {
+      width: 100%;
+      margin-top: auto;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+    @media (min-width: 560px) {
+      .bank-account-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .bank-copy-btn {
+        width: 100%;
+      }
     }
 
     /* ---------- Comprobante / Contacto ---------- */
@@ -334,6 +409,28 @@
       font-weight: 600;
       color: var(--forest);
     }
+    .lightbox__actions {
+      margin: 10px 4px 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .lightbox__account {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lightbox__account-num {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--forest);
+      font-variant-numeric: tabular-nums;
+    }
 
     /* ---------- Footer con redes sociales oficiales ---------- */
     .site-footer {
@@ -408,6 +505,12 @@
         <h2 class="section-title">Giftcards disponibles</h2>
         <p class="section-subtitle">Pago en línea con tarjeta vía BAC Credomatic</p>
       </div>
+      <div class="concept-note">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+        </svg>
+        <span>Al comprar una Giftcard, el valor de la misma se multiplica <strong>X2</strong>. Es decir, si compras una Giftcard de L 1,000.00, recibes <strong>L 2,000.00</strong> de saldo; si compras una de L 1,500.00, recibes <strong>L 3,000.00</strong> de saldo. <em class="promo-note">(*Promo por tiempo limitado)</em></span>
+      </div>
       <div class="box">
         <div class="giftcards-grid">
           <article class="giftcard-item">
@@ -456,27 +559,98 @@
       </div>
       <div class="box">
         <div class="bank-accounts">
-          <button class="bank-card" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_Atlantida_Agencia_oreh.jpeg', 'Banco Atlántida')">
-            <img src="assets/imgs/Cuentas Banco/Cuenta_Atlantida_Agencia_oreh.jpeg" alt="Cuenta Banco Atlántida - Agencia Oreh" loading="lazy" />
-            <span class="bank-card__label">
-              <span>Banco Atlántida</span>
-              <span class="bank-card__zoom">Ampliar</span>
-            </span>
-          </button>
-          <button class="bank-card" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_BAC_Agencia_Oreh.jpeg', 'BAC Credomatic')">
-            <img src="assets/imgs/Cuentas Banco/Cuenta_BAC_Agencia_Oreh.jpeg" alt="Cuenta BAC - Agencia Oreh" loading="lazy" />
-            <span class="bank-card__label">
-              <span>BAC Credomatic</span>
-              <span class="bank-card__zoom">Ampliar</span>
-            </span>
-          </button>
-          <button class="bank-card" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_Occidente_Agencia_Oreh.jpeg', 'Banco de Occidente')">
-            <img src="assets/imgs/Cuentas Banco/Cuenta_Occidente_Agencia_Oreh.jpeg" alt="Cuenta Banco Occidente - Agencia Oreh" loading="lazy" />
-            <span class="bank-card__label">
-              <span>Banco de Occidente</span>
-              <span class="bank-card__zoom">Ampliar</span>
-            </span>
-          </button>
+          <article class="bank-card">
+            <button class="bank-card__media" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_Atlantida_Agencia_oreh.jpeg', 'Banco Atlántida', '2020509388', 'https://bancatlan.hn/')">
+              <img src="assets/imgs/Cuentas Banco/Cuenta_Atlantida_Agencia_oreh.jpeg" alt="Cuenta Banco Atlántida - Agencia Oreh" loading="lazy" />
+              <span class="bank-card__label">
+                <span>Banco Atlántida</span>
+                <span class="bank-card__zoom">Ampliar</span>
+              </span>
+            </button>
+            <div class="bank-card__body">
+              <div class="bank-account-row">
+                <div class="bank-account-info">
+                  <span class="bank-account-caption">N.° de cuenta</span>
+                  <span class="bank-account-number">2020509388</span>
+                </div>
+                <button class="btn btn--secondary btn--copy bank-copy-btn" type="button" onclick="copiarTexto(this, '2020509388')" aria-label="Copiar número de cuenta de Banco Atlántida">
+                  <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V5H2z"/>
+                  </svg>
+                  <span class="btn-text">Copiar</span>
+                </button>
+              </div>
+              <a class="btn btn--secondary btn--sm bank-visit-btn" href="https://bancatlan.hn/" target="_blank" rel="noopener">
+                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/>
+                  <path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0z"/>
+                </svg>
+                Visitar página
+              </a>
+            </div>
+          </article>
+
+          <article class="bank-card">
+            <button class="bank-card__media" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_BAC_Agencia_Oreh.jpeg', 'BAC Credomatic', '730472291', 'https://www.sucursalelectronica.com/redir/showLogin.go')">
+              <img src="assets/imgs/Cuentas Banco/Cuenta_BAC_Agencia_Oreh.jpeg" alt="Cuenta BAC - Agencia Oreh" loading="lazy" />
+              <span class="bank-card__label">
+                <span>BAC Credomatic</span>
+                <span class="bank-card__zoom">Ampliar</span>
+              </span>
+            </button>
+            <div class="bank-card__body">
+              <div class="bank-account-row">
+                <div class="bank-account-info">
+                  <span class="bank-account-caption">N.° de cuenta</span>
+                  <span class="bank-account-number">730472291</span>
+                </div>
+                <button class="btn btn--secondary btn--copy bank-copy-btn" type="button" onclick="copiarTexto(this, '730472291')" aria-label="Copiar número de cuenta de BAC Credomatic">
+                  <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V5H2z"/>
+                  </svg>
+                  <span class="btn-text">Copiar</span>
+                </button>
+              </div>
+              <a class="btn btn--secondary btn--sm bank-visit-btn" href="https://www.sucursalelectronica.com/redir/showLogin.go" target="_blank" rel="noopener">
+                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/>
+                  <path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0z"/>
+                </svg>
+                Visitar página
+              </a>
+            </div>
+          </article>
+
+          <article class="bank-card">
+            <button class="bank-card__media" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_Occidente_Agencia_Oreh.jpeg', 'Banco de Occidente', '214300130905', 'https://www.bancodeoccidente.hn/enlinea/')">
+              <img src="assets/imgs/Cuentas Banco/Cuenta_Occidente_Agencia_Oreh.jpeg" alt="Cuenta Banco Occidente - Agencia Oreh" loading="lazy" />
+              <span class="bank-card__label">
+                <span>Banco de Occidente</span>
+                <span class="bank-card__zoom">Ampliar</span>
+              </span>
+            </button>
+            <div class="bank-card__body">
+              <div class="bank-account-row">
+                <div class="bank-account-info">
+                  <span class="bank-account-caption">N.° de cuenta</span>
+                  <span class="bank-account-number">214300130905</span>
+                </div>
+                <button class="btn btn--secondary btn--copy bank-copy-btn" type="button" onclick="copiarTexto(this, '214300130905')" aria-label="Copiar número de cuenta de Banco de Occidente">
+                  <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V5H2z"/>
+                  </svg>
+                  <span class="btn-text">Copiar</span>
+                </button>
+              </div>
+              <a class="btn btn--secondary btn--sm bank-visit-btn" href="https://www.bancodeoccidente.hn/enlinea/" target="_blank" rel="noopener">
+                <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/>
+                  <path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0z"/>
+                </svg>
+                Visitar página
+              </a>
+            </div>
+          </article>
         </div>
       </div>
 
@@ -578,31 +752,57 @@
         <span id="bankLightboxTitle"></span>
         <button class="btn btn--secondary btn--sm" type="button" onclick="cerrarCuenta()">Cerrar</button>
       </div>
+      <div class="lightbox__actions">
+        <div class="lightbox__account">
+          <span class="bank-account-caption">Cuenta:</span>
+          <span id="bankLightboxAccount" class="lightbox__account-num"></span>
+          <button id="bankLightboxCopyBtn" class="btn btn--secondary btn--copy" type="button">
+            <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V5H2z"/>
+            </svg>
+            <span class="btn-text">Copiar</span>
+          </button>
+        </div>
+        <a id="bankLightboxVisitBtn" class="btn btn--secondary btn--sm" href="#" target="_blank" rel="noopener">
+          <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+            <path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/>
+            <path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0z"/>
+          </svg>
+          Visitar página
+        </a>
+      </div>
     </div>
   </div>
 
   <script>
-    function copiarCorreo(btn, correo) {
+    function copiarTexto(btn, texto) {
       const textSpan = btn.querySelector('.btn-text');
+      if (!btn.dataset.originalText) {
+        btn.dataset.originalText = textSpan.textContent;
+      }
       const marcarCopiado = () => {
-        const original = textSpan.textContent;
+        clearTimeout(btn._copyTimer);
         textSpan.textContent = '¡Copiado!';
         btn.classList.add('is-copied');
-        setTimeout(() => {
-          textSpan.textContent = original;
+        btn._copyTimer = setTimeout(() => {
+          textSpan.textContent = btn.dataset.originalText;
           btn.classList.remove('is-copied');
         }, 1500);
       };
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(correo).then(marcarCopiado).catch(() => {
-          copiarFallback(correo);
+        navigator.clipboard.writeText(texto).then(marcarCopiado).catch(() => {
+          copiarFallback(texto);
           marcarCopiado();
         });
       } else {
-        copiarFallback(correo);
+        copiarFallback(texto);
         marcarCopiado();
       }
+    }
+
+    function copiarCorreo(btn, correo) {
+      copiarTexto(btn, correo);
     }
 
     function copiarFallback(texto) {
@@ -614,13 +814,31 @@
       document.body.removeChild(input);
     }
 
-    function abrirCuenta(src, titulo) {
+    function abrirCuenta(src, titulo, cuenta, url) {
       const box = document.getElementById('bankLightbox');
       const img = document.getElementById('bankLightboxImg');
       const title = document.getElementById('bankLightboxTitle');
+      const accountEl = document.getElementById('bankLightboxAccount');
+      const copyBtn = document.getElementById('bankLightboxCopyBtn');
+      const visitBtn = document.getElementById('bankLightboxVisitBtn');
+
       img.src = src;
       img.alt = titulo;
       title.textContent = titulo;
+      accountEl.textContent = cuenta || '';
+
+      clearTimeout(copyBtn._copyTimer);
+      copyBtn.classList.remove('is-copied');
+      copyBtn.querySelector('.btn-text').textContent = 'Copiar';
+      copyBtn.onclick = () => copiarTexto(copyBtn, cuenta);
+
+      if (url) {
+        visitBtn.href = url;
+        visitBtn.hidden = false;
+      } else {
+        visitBtn.hidden = true;
+      }
+
       box.hidden = false;
     }
 

@@ -28,6 +28,8 @@ function mapearRegistroDesdeSupabase(row) {
     serie: row.serie,
     monto: Number(row.monto) || 0,
     doble: !!row.promo_doble,
+    canjeado: Number(row.monto_canjeado) || 0,
+    saldo: row.saldo != null ? Number(row.saldo) : undefined,
     plantilla: row.plantilla || (Number(row.monto) === 1000 ? "green" : "red"),
     estado: row.estado,
     creado: row.creado_en,
@@ -172,6 +174,8 @@ const SupaDB = {
       serie: parsed ? letraSerie(parsed.numero) : "A",
       monto: Number(res.monto),
       doble: !!res.promo_doble,
+      canjeado: 0,
+      estado: "pagada",
       plantilla: data.plantilla || (data.monto === 1000 ? "green" : "red"),
       creado: res.creado_en,
       validoHasta: res.valido_hasta,
@@ -204,6 +208,20 @@ const SupaDB = {
     return data ? mapearRegistroDesdeSupabase(data) : null;
   },
 
+  // Registra un canje parcial o total. Si `monto` es null, canjea todo el saldo.
+  async canjear(codigo, monto = null, nota = null) {
+    const { data, error } = await supabaseClient.rpc("canjear_giftcard", {
+      p_codigo: codigo,
+      p_monto: monto,
+      p_nota: nota,
+    });
+    if (error) throw error;
+    if (!data || data.ok === false) {
+      throw new Error((data && data.error) || "No se pudo canjear la giftcard.");
+    }
+    return data;
+  },
+
   async eliminar(codigo) {
     const { data, error } = await supabaseClient.rpc("eliminar_giftcard", {
       p_codigo: codigo,
@@ -230,3 +248,48 @@ const SupaDB = {
     return data;
   },
 };
+
+/**
+ * Consulta el estado real de una giftcard usando la API REST de Supabase.
+ * No requiere el SDK (se usa en bienvenida.html) y no expone datos personales.
+ * Devuelve null si no hay conexión o la consulta falla.
+ */
+async function consultarEstadoGiftcard(codigo) {
+  if (!codigo || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.key) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+
+  const url = `${SUPABASE_CONFIG.url}/rest/v1/rpc/consultar_estado_giftcard`;
+  const body = JSON.stringify({ p_codigo: codigo });
+  const baseHeaders = {
+    "Content-Type": "application/json",
+    apikey: SUPABASE_CONFIG.key,
+  };
+  // Algunos proyectos aceptan la llave publicable solo en `apikey`; se
+  // intenta con Authorization y, si responde 401/403, sin él.
+  const intentos = [
+    { ...baseHeaders, Authorization: `Bearer ${SUPABASE_CONFIG.key}` },
+    baseHeaders,
+  ];
+
+  try {
+    for (const headers of intentos) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers,
+        body,
+        signal: controller.signal,
+      });
+      if (res.status === 401 || res.status === 403) continue;
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data || null;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}

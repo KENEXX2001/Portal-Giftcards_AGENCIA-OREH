@@ -70,6 +70,8 @@ const DB = {
                 numero: n,
                 serie: letraSerie(n),
                 id: formatCodigo(n, anio),
+                estado: "pagada",
+                canjeado: 0,
                 creado,
                 validoHasta: calcularVencimiento(creado),
               };
@@ -101,6 +103,34 @@ const DB = {
   },
   todos: () => DB._req("giftcards", (s) => s.getAll()).then((l) => l.sort((a, b) => new Date(b.creado) - new Date(a.creado))),
   obtener: (id) => DB._req("giftcards", (s) => s.get(id)),
+  // Registra un canje parcial o total en el modo local (IndexedDB).
+  // Nota: el QR solo refleja los canjes guardados en Supabase.
+  async canjear(codigo, monto = null, nota = null) {
+    const r = await DB.obtener(codigo);
+    if (!r) throw new Error("Giftcard no encontrada.");
+    const saldo = montoDisponible(r);
+    if (saldo <= 0) throw new Error("Esta giftcard no tiene saldo disponible.");
+    const usar = monto == null ? saldo : Number(monto);
+    if (!(usar > 0)) throw new Error("El monto debe ser mayor que cero.");
+    if (usar > saldo) throw new Error("El monto excede el saldo disponible.");
+
+    const nuevoCanjeado = montoCanjeado(r) + usar;
+    const nuevoSaldo = Math.max(montoEfectivo(r) - nuevoCanjeado, 0);
+    const actualizado = {
+      ...r,
+      canjeado: nuevoCanjeado,
+      estado: nuevoSaldo <= 0 ? "canjeada" : (r.estado || "pagada"),
+      canjeadoEn: nuevoSaldo <= 0 ? new Date().toISOString() : (r.canjeadoEn || null),
+    };
+    await DB._req("giftcards", (s) => s.put(actualizado), "readwrite");
+    return {
+      ok: true,
+      monto_usado: usar,
+      monto_canjeado: nuevoCanjeado,
+      saldo: nuevoSaldo,
+      estado: actualizado.estado,
+    };
+  },
   eliminar: (id) => DB._req("giftcards", (s) => s.delete(id), "readwrite"),
   // Borra todas las giftcards y reinicia el correlativo.
   eliminarTodo() {
@@ -427,9 +457,20 @@ async function mostrarGiftcard(r) {
       ${p.residencia ? `<p>${esc(p.residencia)}</p>` : ""}
     </div>`;
   $("#gc-detalles").innerHTML =
+    (estaCanjeada(r)
+      ? `<div class="full"><p class="redeemed-note">Esta giftcard ya fue canjeada${
+          r.canjeadoEn ? ` el ${fecha(r.canjeadoEn)}` : ""
+        }.</p></div>`
+      : "") +
     persona("Beneficiario", r.beneficiario) +
     persona("Pagado por", r.pagador) +
-    `<div><h4>Monto</h4><p class="accent"><strong>${lempiras(r.monto)}</strong></p></div>` +
+    `<div><h4>Monto pagado</h4><p class="accent"><strong>${lempiras(r.monto)}</strong>${
+      r.doble ? ' <span class="badge-bono" title="Promo saldo doble">🎉 ×2</span>' : ""
+    }</p></div>` +
+    `<div><h4>Saldo total</h4><p>${lempiras(montoEfectivo(r))}</p></div>` +
+    `<div><h4>Canjeado</h4><p>${lempiras(montoCanjeado(r))}</p></div>` +
+    `<div><h4>Saldo disponible</h4><p class="accent"><strong>${lempiras(montoDisponible(r))}</strong></p></div>` +
+    `<div><h4>Estado</h4><p>${estadoGiftcard(r)}</p></div>` +
     `<div><h4>Válida hasta</h4><p>${vence ? fecha(vence, false) : "—"}${estaVencida(vence) ? ' · <b class="accent">Vencida</b>' : ""}</p></div>` +
     `<div><h4>Comprobante</h4><p><button type="button" class="btn btn--secondary btn--sm" id="gc-ver-voucher">Ver comprobante</button></p></div>` +
     (r.mensaje ? `<div class="full"><h4>Mensaje</h4><p>${esc(r.mensaje)}</p></div>` : "");
@@ -559,6 +600,14 @@ const HISTORIAL_POR_PAGINA = 5;
 let cache = [];
 let histPaginaActual = 1;
 
+/** Una giftcard se puede canjear si está pagada, vigente y con saldo. */
+function puedeCanjear(r) {
+  if (!r) return false;
+  if (r.estado && r.estado !== "pagada") return false;
+  if (estaVencida(vencimientoDe(r))) return false;
+  return montoDisponible(r) > 0;
+}
+
 function fechaLocalISO(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -651,8 +700,9 @@ async function renderHistorial() {
     cache = [];
   }
   $("#hist-cantidad").textContent = cache.length;
-  // El total acumula el monto efectivo (ya doble si la promo estaba activa)
-  $("#hist-total").textContent = lempiras(cache.reduce((s, r) => s + montoEfectivo(r), 0));
+  // Se muestran dos cifras: lo ya canjeado y el saldo que queda por usar.
+  $("#hist-canjeado").textContent = lempiras(cache.reduce((s, r) => s + montoCanjeado(r), 0));
+  $("#hist-total").textContent = lempiras(cache.reduce((s, r) => s + montoDisponible(r), 0));
   const mostrarBorrar = CONFIG.mostrarOpcionesBorrar !== false;
   $("#btn-borrar-todo").style.display = mostrarBorrar ? "" : "none";
   $("#hint-borrar-todo").style.display = mostrarBorrar ? "" : "none";
@@ -680,6 +730,11 @@ function pintarLista() {
   $("#hist-lista").innerHTML = paginaItems.length
     ? paginaItems.map((r) => {
         const efectivo = montoEfectivo(r);
+        const canjeado = montoCanjeado(r);
+        const disponible = montoDisponible(r);
+        const estado = estadoGiftcard(r);
+        const clase = estado.toLowerCase();
+        const canjeable = puedeCanjear(r);
         const montoLabel = r.doble
           ? `${lempiras(efectivo)} <span class="badge-bono" title="Saldo doble: ${lempiras(r.monto)} base + ${lempiras(r.monto)} bono">🎉 ×2</span>`
           : lempiras(efectivo);
@@ -687,18 +742,23 @@ function pintarLista() {
           ? `<span class="text-muted small"> · pagado ${lempiras(r.monto)} + bono ${lempiras(r.monto)}</span>`
           : "";
         return `
-      <div class="hist-item">
+      <div class="hist-item${estado === "Canjeada" ? " is-redeemed" : ""}">
         <div class="hist-item__top">
           <div>
             <div class="hist-item__title">${esc(r.beneficiario.nombre)} · ${montoLabel}</div>
             <div class="hist-item__sub">De ${esc(r.pagador.nombre)} · ${fecha(r.creado)} · ${
               estaVencida(vencimientoDe(r)) ? '<b class="accent">Vencida</b>' : `Vence ${fecha(vencimientoDe(r), false)}`
             }${montoSubLabel}</div>
+            <div class="hist-item__badges">
+              <span class="hist-status hist-status--${clase}">${estado}</span>
+              <span class="text-muted small">Canjeado ${lempiras(canjeado)} · Disponible ${lempiras(disponible)}</span>
+            </div>
           </div>
           <span class="pill">${esc(r.id)}</span>
         </div>
         <div class="hist-item__actions">
           <button class="btn btn--gold btn--sm" data-accion="ver" data-id="${esc(r.id)}">Ver giftcard</button>
+          <button class="btn btn--primary btn--sm" data-accion="canjear" data-id="${esc(r.id)}"${canjeable ? "" : " disabled"}>Canjear</button>
           <button class="btn btn--secondary btn--sm" data-accion="voucher" data-id="${esc(r.id)}">Comprobante</button>
           ${CONFIG.mostrarOpcionesBorrar !== false ? `<button class="btn btn--danger btn--sm" data-accion="eliminar" data-id="${esc(r.id)}">Eliminar</button>` : ""}
         </div>
@@ -753,6 +813,7 @@ $("#hist-lista").addEventListener("click", async (e) => {
   const r = await Store.obtener(btn.dataset.id);
   if (!r) return;
   if (btn.dataset.accion === "ver") mostrarGiftcard(r);
+  if (btn.dataset.accion === "canjear") abrirCanje(r);
   if (btn.dataset.accion === "voucher") verVoucher(r);
   if (btn.dataset.accion === "eliminar" &&
       CONFIG.mostrarOpcionesBorrar !== false &&
@@ -772,6 +833,74 @@ $("#hist-lista").addEventListener("click", async (e) => {
   }
 });
 
+/* ---------------- Canje parcial / total ---------------- */
+function abrirCanje(r) {
+  if (!puedeCanjear(r)) {
+    return toast("Esta giftcard no está disponible para canjear.", true);
+  }
+  const saldo = montoDisponible(r);
+  const canjeado = montoCanjeado(r);
+
+  abrirModal(
+    `<h3>Canjear giftcard · ${esc(r.id)}</h3>` +
+    `<p class="muted small">Beneficiario: <strong>${esc(r.beneficiario.nombre)}</strong></p>` +
+    `<div class="box box--summary">` +
+      `<div class="row"><span>Saldo total</span><b>${lempiras(montoEfectivo(r))}</b></div>` +
+      `<div class="row"><span>Ya canjeado</span><b>${lempiras(canjeado)}</b></div>` +
+      `<div class="row"><span>Saldo disponible</span><b class="accent">${lempiras(saldo)}</b></div>` +
+    `</div>` +
+    `<div class="field">` +
+      `<label for="canje-monto">Monto a canjear (L)</label>` +
+      `<input id="canje-monto" type="number" min="0.01" max="${saldo}" step="0.01" value="${saldo.toFixed(2)}" inputmode="decimal" />` +
+      `<small class="error" data-error="canje-monto"></small>` +
+    `</div>` +
+    `<div class="modal__actions">` +
+      `<button type="button" class="btn btn--secondary" id="canje-cancelar">Cancelar</button>` +
+      `<button type="button" class="btn btn--secondary" id="canje-todo">Canjear todo</button>` +
+      `<button type="button" class="btn btn--primary" id="canje-confirmar">Canjear</button>` +
+    `</div>`
+  );
+
+  const input = $("#canje-monto");
+  $("#canje-cancelar").addEventListener("click", cerrarModal);
+  const confirmar = async (monto) => {
+    const btn = $("#canje-confirmar");
+    const btnTodo = $("#canje-todo");
+    btn.disabled = true;
+    btnTodo.disabled = true;
+    btn.textContent = "Canjeando…";
+    try {
+      const res = await Store.canjear(r.id, monto);
+      cerrarModal();
+      if (state.actual && state.actual.id === r.id) {
+        state.actual = await Store.obtener(r.id);
+      }
+      await renderHistorial();
+      toast(
+        `Canje de ${lempiras(res.monto_usado)} registrado. ` +
+        (res.saldo > 0
+          ? `Saldo disponible: ${lempiras(res.saldo)}.`
+          : "La giftcard quedó totalmente canjeada.")
+      );
+    } catch (err) {
+      console.error("Error al canjear la giftcard:", err);
+      toast(err.message || "No se pudo canjear la giftcard.", true);
+      btn.disabled = false;
+      btnTodo.disabled = false;
+      btn.textContent = "Canjear";
+    }
+  };
+
+  // null = el servidor/local canjea exactamente el saldo restante.
+  $("#canje-todo").addEventListener("click", () => confirmar(null));
+  $("#canje-confirmar").addEventListener("click", () => {
+    const monto = Number(input.value);
+    if (!(monto > 0)) return toast("Ingresa un monto mayor que cero.", true);
+    if (monto > saldo) return toast(`El monto no puede superar ${lempiras(saldo)}.`, true);
+    confirmar(monto);
+  });
+}
+
 /* ---------------- Exportar a Excel (.xlsx) ---------------- */
 const COLUMNAS_EXCEL = [
   { titulo: "Código", ancho: 14 },
@@ -779,6 +908,8 @@ const COLUMNAS_EXCEL = [
   { titulo: "Válida hasta", ancho: 22 },
   { titulo: "Estado", ancho: 12 },
   { titulo: "Monto (L)", ancho: 13, numero: true },
+  { titulo: "Canjeado (L)", ancho: 13, numero: true },
+  { titulo: "Saldo disponible (L)", ancho: 16, numero: true },
   { titulo: "Pagador", ancho: 24 },
   { titulo: "ID pagador", ancho: 18 },
   { titulo: "Tel pagador", ancho: 14 },
@@ -894,8 +1025,10 @@ function filaRegistro(r) {
     r.id,
     fecha(r.creado),
     vence ? fecha(vence, false) : "",
-    estaVencida(vence) ? "Vencida" : "Vigente",
+    estadoGiftcard(r),
     Number(r.monto) || 0,
+    montoCanjeado(r),
+    montoDisponible(r),
     r.pagador.nombre,
     r.pagador.identidad,
     r.pagador.telefono,
@@ -1009,10 +1142,19 @@ async function sincronizarGoogleSheets(payload) {
   }
 }
 
+// Google Sheets conserva el formato anterior (sin las columnas de canje),
+// porque el script solo agrega/elimina filas y no actualiza encabezados.
+const COLUMNAS_SHEETS = COLUMNAS_EXCEL.filter(
+  (c) => c.titulo !== "Canjeado (L)" && c.titulo !== "Saldo disponible (L)"
+);
+function filaRegistroSheets(r) {
+  return filaRegistro(r).filter((_, i) => i !== 5 && i !== 6);
+}
+
 const enviarAGoogleSheets = (registro) => sincronizarGoogleSheets({
   accion: "crear",
-  encabezados: COLUMNAS_EXCEL.map((c) => c.titulo),
-  fila: filaRegistro(registro),
+  encabezados: COLUMNAS_SHEETS.map((c) => c.titulo),
+  fila: filaRegistroSheets(registro),
 });
 
 const eliminarDeGoogleSheets = (id) => sincronizarGoogleSheets({

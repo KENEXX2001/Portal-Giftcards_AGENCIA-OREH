@@ -90,6 +90,36 @@ const montoEfectivo = (r) => {
   return (r && r.doble) ? base * 2 : base;
 };
 
+/** Monto ya canjeado (acumulado). */
+const montoCanjeado = (r) => Math.max(0, Number(r && r.canjeado) || 0);
+
+/** Saldo que todavía puede usar el beneficiario. */
+const montoDisponible = (r) => {
+  // Supabase devuelve `saldo` ya calculado; se usa cuando está disponible.
+  if (r && r.saldo != null && !Number.isNaN(Number(r.saldo))) {
+    return Math.max(Number(r.saldo), 0);
+  }
+  return Math.max(montoEfectivo(r) - montoCanjeado(r), 0);
+};
+
+/** True cuando la giftcard ya se canjeó por completo. */
+const estaCanjeada = (r) => {
+  if (!r) return false;
+  if (r.estado === "canjeada") return true;
+  if (r.estado === "cancelada") return false;
+  return montoEfectivo(r) > 0 && montoDisponible(r) <= 0;
+};
+
+/** Estado legible para mostrar en el historial. */
+const estadoGiftcard = (r) => {
+  if (!r) return "—";
+  if (r.estado === "cancelada") return "Cancelada";
+  if (estaCanjeada(r)) return "Canjeada";
+  if (r.estado === "vencida" || estaVencida(vencimientoDe(r))) return "Vencida";
+  if (montoCanjeado(r) > 0) return "Parcial";
+  return "Vigente";
+};
+
 function anioActual() {
   return new Date().getFullYear();
 }

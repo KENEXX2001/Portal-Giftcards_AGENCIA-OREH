@@ -19,14 +19,16 @@
 
     <!-- Contenido válido -->
     <div id="ok" hidden>
-      <header class="welcome-hero">
-        <div class="gift" aria-hidden="true">🎁</div>
-        <h1>¡Felicidades, <span id="w-nombre"></span>!</h1>
-        <p><b id="w-de"></b> te ha regalado una giftcard</p>
+      <header class="welcome-hero" id="w-hero">
+        <div class="gift" id="w-hero-icon" aria-hidden="true">🎁</div>
+        <h1 id="w-hero-title">¡Felicidades, <span id="w-nombre"></span>!</h1>
+        <p id="w-hero-sub"><b id="w-de"></b> te ha regalado una giftcard</p>
       </header>
 
       <main class="sheet">
         <div class="box box--warn" id="w-vencida" hidden></div>
+        <div class="box redeemed-banner" id="w-canjeada" hidden></div>
+        <div class="box partial-banner" id="w-parcial" hidden></div>
 
         <div class="box value-box">
           <div class="label">Valor de tu regalo</div>
@@ -54,15 +56,18 @@
           <div><span>Válida hasta</span><b id="w-vence"></b></div>
           <div><span>Código</span><b id="w-codigo2"></b></div>
           <div><span>Valor disponible</span><b id="w-monto2"></b></div>
+          <div id="w-canjeado-fila" hidden><span>Ya canjeado</span><b id="w-canjeado"></b></div>
           <div id="w-desglose-bono" hidden><span>Desglose del saldo</span><b></b></div>
         </div>
 
-        <h2 class="section-title">¿Cómo la canjeo?</h2>
-        <div class="box">
-          <ol class="step-list" id="w-pasos"></ol>
-          <div id="w-contacto-box" hidden>
-            <p class="muted small" style="margin:16px 0 0">¿Tienes dudas? Escríbenos:</p>
-            <div class="contact" id="w-contacto"></div>
+        <div id="w-canjear-seccion">
+          <h2 class="section-title">¿Cómo la canjeo?</h2>
+          <div class="box" id="w-canjear-box">
+            <ol class="step-list" id="w-pasos"></ol>
+            <div id="w-contacto-box" hidden>
+              <p class="muted small" style="margin:16px 0 0">¿Tienes dudas? Escríbenos:</p>
+              <div class="contact" id="w-contacto"></div>
+            </div>
           </div>
         </div>
       </main>
@@ -85,6 +90,7 @@
   <script src="assets/giftcard-template.js"></script>
   <script src="assets/qrcode.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/supabase.js"></script>
   <script src="js/bienvenida.js"></script>
 </body>
 </html>
