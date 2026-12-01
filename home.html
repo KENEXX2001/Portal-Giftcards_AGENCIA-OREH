@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#113413" />
+  <title>Home · Giftcards Agencia Oreh</title>
+  <link rel="icon" type="image/png" href="assets/favicon/gift-card_icon.png" />
+  <link rel="apple-touch-icon" href="assets/favicon/gift-card_icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Roboto:ital,wght@0,400;0,500;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* ---------- Hero pasos rápidos ---------- */
+    .hero-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .hero-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(244, 213, 141, 0.32);
+      color: var(--cream);
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+    .hero-step strong {
+      color: var(--gold-light);
+      font-weight: 700;
+    }
+
+    /* ---------- Títulos de sección ---------- */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 26px 0 12px;
+    }
+    .section-head:first-child {
+      margin-top: 4px;
+    }
+    .section-head .section-title {
+      margin: 0;
+    }
+    .section-subtitle {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--olive);
+    }
+
+    /* ---------- Tarjetas de Giftcard ---------- */
+    .giftcards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 600px) {
+      .giftcards-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .giftcard-item {
+      display: flex;
+      flex-direction: column;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .giftcard-item:hover {
+      transform: translateY(-3px);
+      border-color: var(--gold);
+      box-shadow: 0 14px 28px rgba(17, 52, 19, 0.11);
+    }
+    .giftcard-media {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line-soft);
+      background: var(--box);
+    }
+    .giftcard-media img {
+      display: block;
+      width: 100%;
+      height: auto;
+      transition: transform 0.25s ease;
+    }
+    .giftcard-item:hover .giftcard-media img {
+      transform: scale(1.02);
+    }
+    .giftcard-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      padding-top: 12px;
+    }
+    .giftcard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .giftcard-name {
+      margin: 0;
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--forest);
+    }
+    .giftcard-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--forest);
+      border: 1px solid var(--green-line);
+      white-space: nowrap;
+    }
+    .giftcard-desc {
+      margin: 0 0 12px;
+      font-size: 0.84rem;
+      color: var(--olive);
+    }
+    .giftcard-item .btn {
+      margin-top: auto;
+      width: 100%;
+    }
+
+    /* ---------- Aviso de concepto ---------- */
+    .concept-note {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #fff9ec;
+      border: 1px solid rgba(212, 161, 55, 0.55);
+      border-left: 4px solid var(--gold);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      color: var(--forest);
+    }
+    .concept-note svg {
+      flex-shrink: 0;
+      color: var(--gold-ink);
+    }
+    .concept-note strong {
+      color: var(--forest);
+    }
+
+    /* ---------- Cuentas bancarias ---------- */
+    .bank-accounts {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 560px) {
+      .bank-accounts {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .bank-card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(17, 52, 19, 0.05);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      cursor: zoom-in;
+      padding: 0;
+      text-align: left;
+      font-family: inherit;
+    }
+    .bank-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+      box-shadow: var(--shadow-soft);
+    }
+    .bank-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--white);
+    }
+    .bank-card__label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--forest);
+      border-top: 1px solid var(--line-soft);
+      background: var(--box);
+    }
+    .bank-card__zoom {
+      font-size: 0.72rem;
+      color: var(--olive);
+      font-weight: 500;
+    }
+
+    /* ---------- Comprobante / Contacto ---------- */
+    .btn--whatsapp {
+      box-shadow: 0 10px 22px rgba(31, 157, 85, 0.22);
+    }
+    .or-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0 12px;
+      color: var(--olive);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .or-divider::before,
+    .or-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+    .email-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .email-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--white);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 9px 12px;
+      transition: border-color 0.15s ease;
+    }
+    .email-card:hover {
+      border-color: var(--gold);
+    }
+    .email-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .email-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--olive);
+      flex-shrink: 0;
+    }
+    .email-label {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--forest);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .btn--copy {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn--copy.is-copied {
+      background: var(--green-bg);
+      border-color: var(--green-line);
+      color: var(--forest);
+    }
+    .btn-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* ---------- Lightbox para cuentas bancarias ---------- */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(17, 52, 19, 0.72);
+      backdrop-filter: blur(4px);
+    }
+    .lightbox[hidden] {
+      display: none;
+    }
+    .lightbox__inner {
+      position: relative;
+      max-width: 520px;
+      width: 100%;
+      background: var(--white);
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .lightbox__inner img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+    }
+    .lightbox__caption {
+      margin: 10px 4px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--forest);
+    }
+
+    /* ---------- Footer con redes sociales oficiales ---------- */
+    .site-footer {
+      text-align: center;
+      padding: 24px 16px 8px;
+      margin-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+    .footer-label {
+      margin: 0 0 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--olive);
+    }
+    .social-icons {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .social-link {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 12px rgba(17, 52, 19, 0.07);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .social-link:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(17, 52, 19, 0.13);
+      border-color: var(--gold);
+    }
+    .social-link:active {
+      transform: scale(0.94);
+    }
+    .social-link svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+    .site-footer .footnote {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--olive-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Agencia Oreh · Giftcards</p>
+      <h1 class="hero__title">Compra tu Giftcard</h1>
+      <p class="hero__meta"><span>Regala experiencias y detalles inolvidables de forma rápida y segura</span></p>
+      <div class="hero-steps" aria-label="Pasos para comprar">
+        <span class="hero-step"><strong>1.</strong> Elige un monto</span>
+        <span class="hero-step"><strong>2.</strong> Realiza tu pago</span>
+        <span class="hero-step"><strong>3.</strong> Envía tu comprobante</span>
+      </div>
+    </header>
+
+    <main class="sheet">
+      <div class="section-head">
+        <h2 class="section-title">Giftcards disponibles</h2>
+        <p class="section-subtitle">Pago en línea con tarjeta vía BAC Credomatic</p>
+      </div>
+      <div class="box">
+        <div class="giftcards-grid">
+          <article class="giftcard-item">
+            <div class="giftcard-media">
+              <img src="assets/imgs/Giftcard_green_plantilla.jpeg" alt="Giftcard L 1,000.00" />
+            </div>
+            <div class="giftcard-body">
+              <div class="giftcard-header">
+                <h3 class="giftcard-name">L 1,000.00</h3>
+                <span class="giftcard-badge">Clásica</span>
+              </div>
+              <p class="giftcard-desc">Ideal para un detalle especial con validez inmediata.</p>
+              <a class="btn btn--primary" href="https://checkout.baccredomatic.com/OGUzMzMxNy42OTEyMDM2MGIxNDcwMDUxNzk2MDkyNjc1" target="_blank" rel="noopener">
+                Pagar L 1,000.00
+              </a>
+            </div>
+          </article>
+
+          <article class="giftcard-item">
+            <div class="giftcard-media">
+              <img src="assets/imgs/Giftcard_red_plantilla.jpeg" alt="Giftcard L 1,500.00" />
+            </div>
+            <div class="giftcard-body">
+              <div class="giftcard-header">
+                <h3 class="giftcard-name">L 1,500.00</h3>
+                <span class="giftcard-badge">Recomendada</span>
+              </div>
+              <p class="giftcard-desc">Más saldo disponible para disfrutar sin límites.</p>
+              <a class="btn btn--primary" href="https://checkout.baccredomatic.com/NjQ0NjBkMTBiMjk4OC4zNjRlMjY0YjYxNzk2MDkyNDg2" target="_blank" rel="noopener">
+                Pagar L 1,500.00
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">Transferencia bancaria</h2>
+        <p class="section-subtitle">Toca una tarjeta para ampliarla</p>
+      </div>
+      <div class="concept-note">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+        </svg>
+        <span>En el concepto de pago, indicar: <strong>"Pago por Giftcard"</strong></span>
+      </div>
+      <div class="box">
+        <div class="bank-accounts">
+          <button class="bank-card" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_Atlantida_Agencia_oreh.jpeg', 'Banco Atlántida')">
+            <img src="assets/imgs/Cuentas Banco/Cuenta_Atlantida_Agencia_oreh.jpeg" alt="Cuenta Banco Atlántida - Agencia Oreh" loading="lazy" />
+            <span class="bank-card__label">
+              <span>Banco Atlántida</span>
+              <span class="bank-card__zoom">Ampliar</span>
+            </span>
+          </button>
+          <button class="bank-card" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_BAC_Agencia_Oreh.jpeg', 'BAC Credomatic')">
+            <img src="assets/imgs/Cuentas Banco/Cuenta_BAC_Agencia_Oreh.jpeg" alt="Cuenta BAC - Agencia Oreh" loading="lazy" />
+            <span class="bank-card__label">
+              <span>BAC Credomatic</span>
+              <span class="bank-card__zoom">Ampliar</span>
+            </span>
+          </button>
+          <button class="bank-card" type="button" onclick="abrirCuenta('assets/imgs/Cuentas Banco/Cuenta_Occidente_Agencia_Oreh.jpeg', 'Banco de Occidente')">
+            <img src="assets/imgs/Cuentas Banco/Cuenta_Occidente_Agencia_Oreh.jpeg" alt="Cuenta Banco Occidente - Agencia Oreh" loading="lazy" />
+            <span class="bank-card__label">
+              <span>Banco de Occidente</span>
+              <span class="bank-card__zoom">Ampliar</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">Envía tu comprobante</h2>
+      </div>
+      <div class="box">
+        <p class="muted small" style="margin-top:0;">Una vez realizado el pago, envíanos el comprobante por WhatsApp o correo electrónico para emitir tu Giftcard.</p>
+        <a class="btn btn--whatsapp btn--block" href="https://wa.me/50487766101" target="_blank" rel="noopener">
+          <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/>
+          </svg>
+          Enviar por WhatsApp (+504 8776-6101)
+        </a>
+
+        <div class="or-divider">o por correo electrónico</div>
+
+        <div class="email-list">
+          <div class="email-card">
+            <div class="email-info">
+              <svg class="email-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v.217l7 4.2 7-4.2V4a1 1 0 0 0-1-1zm13 2.383-4.708 2.825L15 11.105zm-.034 6.876-5.64-3.471L8 9.583l-1.326-.795-5.64 3.47A1 1 0 0 0 2 13h12a1 1 0 0 0 .966-.741M1 11.105l4.708-2.897L1 5.383z"/>
+              </svg>
+              <span class="email-label">certificaciones@agenciaoreh.com</span>
+            </div>
+            <button class="btn btn--secondary btn--copy" type="button" onclick="copiarCorreo(this, 'certificaciones@agenciaoreh.com')">
+              <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V5H2z"/>
+              </svg>
+              <span class="btn-text">Copiar</span>
+            </button>
+          </div>
+
+          <div class="email-card">
+            <div class="email-info">
+              <svg class="email-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v.217l7 4.2 7-4.2V4a1 1 0 0 0-1-1zm13 2.383-4.708 2.825L15 11.105zm-.034 6.876-5.64-3.471L8 9.583l-1.326-.795-5.64 3.47A1 1 0 0 0 2 13h12a1 1 0 0 0 .966-.741M1 11.105l4.708-2.897L1 5.383z"/>
+              </svg>
+              <span class="email-label">agenciaoreh@gmail.com</span>
+            </div>
+            <button class="btn btn--secondary btn--copy" type="button" onclick="copiarCorreo(this, 'agenciaoreh@gmail.com')">
+              <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V5H2z"/>
+              </svg>
+              <span class="btn-text">Copiar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p class="footer-label">Síguenos en redes</p>
+      <div class="social-icons">
+        <!-- Facebook oficial -->
+        <a class="social-link" href="https://www.facebook.com/agenciaoreh#" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+          </svg>
+        </a>
+
+        <!-- Instagram oficial -->
+        <a class="social-link" href="https://www.instagram.com/agencia.oreh" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+            <defs>
+              <radialGradient id="ig-grad" cx="30%" cy="107%" r="150%">
+                <stop offset="0%" stop-color="#fdf497"/>
+                <stop offset="5%" stop-color="#fdf497"/>
+                <stop offset="45%" stop-color="#fd5949"/>
+                <stop offset="60%" stop-color="#d6249f"/>
+                <stop offset="90%" stop-color="#285AEB"/>
+              </radialGradient>
+            </defs>
+            <rect width="24" height="24" rx="6" fill="url(#ig-grad)"/>
+            <rect x="4.5" y="4.5" width="15" height="15" rx="4.2" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+            <circle cx="12" cy="12" r="3.6" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+            <circle cx="16.4" cy="7.6" r="1.05" fill="#ffffff"/>
+          </svg>
+        </a>
+
+        <!-- TikTok oficial -->
+        <a class="social-link" href="https://www.tiktok.com/@agencia.oreh" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#25F4EE" d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48" transform="translate(-0.7 -0.6)"/>
+            <path fill="#FE2C55" d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48" transform="translate(0.7 0.6)"/>
+            <path fill="#000000" d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48"/>
+          </svg>
+        </a>
+      </div>
+      <p class="footnote">Agencia Oreh · 2026</p>
+    </footer>
+  </div>
+
+  <!-- Visor ampliado de cuenta bancaria -->
+  <div id="bankLightbox" class="lightbox" hidden onclick="cerrarCuenta(event)">
+    <div class="lightbox__inner">
+      <img id="bankLightboxImg" src="" alt="" />
+      <div class="lightbox__caption">
+        <span id="bankLightboxTitle"></span>
+        <button class="btn btn--secondary btn--sm" type="button" onclick="cerrarCuenta()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function copiarCorreo(btn, correo) {
+      const textSpan = btn.querySelector('.btn-text');
+      const marcarCopiado = () => {
+        const original = textSpan.textContent;
+        textSpan.textContent = '¡Copiado!';
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+          textSpan.textContent = original;
+          btn.classList.remove('is-copied');
+        }, 1500);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(correo).then(marcarCopiado).catch(() => {
+          copiarFallback(correo);
+          marcarCopiado();
+        });
+      } else {
+        copiarFallback(correo);
+        marcarCopiado();
+      }
+    }
+
+    function copiarFallback(texto) {
+      const input = document.createElement('input');
+      input.value = texto;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+
+    function abrirCuenta(src, titulo) {
+      const box = document.getElementById('bankLightbox');
+      const img = document.getElementById('bankLightboxImg');
+      const title = document.getElementById('bankLightboxTitle');
+      img.src = src;
+      img.alt = titulo;
+      title.textContent = titulo;
+      box.hidden = false;
+    }
+
+    function cerrarCuenta(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('bankLightbox').hidden = true;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') cerrarCuenta();
+    });
+  </script>
+</body>
+</html>
