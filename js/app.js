@@ -1248,6 +1248,29 @@ $("#btn-borrar-todo").addEventListener("click", () => {
   });
 });
 
-/* ---------------- Inicio ---------------- */
-Store.open().then(actualizarSiguiente).catch(() => toast("No se pudo conectar con la base de datos.", true));
-precargarPlantillas().catch((e) => toast(e.message, true));
+/* ---------------- Inicio controlado por autenticación ---------------- */
+window.GestorApp = {
+  iniciar() {
+    Store.open().then(actualizarSiguiente).catch(() => toast("No se pudo conectar con la base de datos.", true));
+    precargarPlantillas().catch((e) => toast(e.message, true));
+    const tabActiva = $(".tab.is-active");
+    if (tabActiva && tabActiva.dataset.tab === "historial") {
+      renderHistorial();
+    }
+  },
+  limpiarAlSalir() {
+    cache = [];
+    histPaginaActual = 1;
+    $("#hist-lista").innerHTML = "";
+    $("#hist-paginacion").hidden = true;
+    $("#hero-siguiente").textContent = "—";
+    cerrarModal();
+    reiniciarFlujo();
+  },
+};
+
+if (typeof PortalAuth !== "undefined" && typeof PortalAuth.init === "function") {
+  PortalAuth.init();
+} else {
+  window.GestorApp.iniciar();
+}

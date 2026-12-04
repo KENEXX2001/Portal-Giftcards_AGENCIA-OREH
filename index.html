@@ -13,13 +13,20 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div class="page">
+  <div class="page" id="app-page" hidden>
     <header class="hero">
       <p class="eyebrow">Agencia Oreh · 23 aniversario</p>
       <h1 class="hero__title">Gestor de Giftcards</h1>
       <p class="hero__meta">
         <span>Comprobantes</span><span class="dot">·</span><span>Beneficiarios</span><span class="dot">·</span><span>Correlativo <b id="hero-siguiente">—</b></span>
       </p>
+      <div class="hero__session" id="hero-session" hidden>
+        <span class="hero__user" id="hero-user-email"></span>
+        <div class="hero__session-actions">
+          <button type="button" class="hero__session-btn" id="btn-cambiar-clave">Cambiar contraseña</button>
+          <button type="button" class="hero__session-btn hero__session-btn--logout" id="btn-cerrar-sesion">Cerrar sesión</button>
+        </div>
+      </div>
     </header>
 
     <!-- Pestañas tipo carpeta -->
@@ -251,6 +258,106 @@
     </div>
   </div>
 
+  <!-- Modal de inicio de sesión y cambio de contraseña por OTP -->
+  <div class="auth-modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="auth-modal__backdrop" id="auth-backdrop"></div>
+    <div class="auth-modal__box">
+      <button type="button" class="modal__close" id="auth-modal-close" aria-label="Cerrar" hidden>×</button>
+      <div class="auth-modal__head">
+        <p class="eyebrow auth-modal__eyebrow">Agencia Oreh · Acceso privado</p>
+        <h2 class="auth-modal__title" id="auth-modal-title">Iniciar sesión</h2>
+        <p class="auth-modal__subtitle" id="auth-modal-subtitle">Ingresa tus credenciales para acceder al Gestor de Giftcards.</p>
+      </div>
+
+      <div class="auth-alert" id="auth-alert" hidden role="alert"></div>
+
+      <!-- Vista 1: Login con correo y contraseña -->
+      <form id="form-login" novalidate>
+        <div class="field">
+          <label for="login-email">Correo electrónico <span class="req">*</span></label>
+          <input id="login-email" name="email" type="email" placeholder="correo@agenciaoreh.com" autocomplete="email" required />
+          <small class="error" data-auth-error="login-email"></small>
+        </div>
+        <div class="field">
+          <label for="login-password">Contraseña <span class="req">*</span></label>
+          <div class="password-wrap">
+            <input id="login-password" name="password" type="password" placeholder="••••••••" autocomplete="current-password" required />
+            <button type="button" class="password-toggle" data-toggle-pw="login-password" aria-label="Mostrar contraseña">Mostrar</button>
+          </div>
+          <small class="error" data-auth-error="login-password"></small>
+        </div>
+        <button type="submit" class="btn btn--primary btn--block" id="btn-login-submit">Ingresar al gestor</button>
+        <div class="auth-links">
+          <button type="button" class="auth-link-btn" id="btn-ir-otp">¿Olvidaste o quieres cambiar tu contraseña?</button>
+        </div>
+      </form>
+
+      <!-- Vista 2: Cambiar contraseña mediante código OTP al correo -->
+      <div id="auth-view-otp" hidden>
+        <form id="form-otp-request" novalidate>
+          <div class="field">
+            <label for="otp-email">Correo electrónico registrado <span class="req">*</span></label>
+            <input id="otp-email" name="email" type="email" placeholder="correo@agenciaoreh.com" autocomplete="email" required />
+            <small class="error" data-auth-error="otp-email"></small>
+          </div>
+          <button type="submit" class="btn btn--gold btn--block" id="btn-enviar-otp">Enviar código OTP al correo</button>
+        </form>
+
+        <form id="form-otp-verify" hidden novalidate>
+          <div class="auth-otp-divider">Ingresa el código recibido en tu correo</div>
+          <div class="field">
+            <label for="otp-token">Código OTP <span class="req">*</span></label>
+            <input id="otp-token" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Ej. 123456" required />
+            <small class="error" data-auth-error="otp-token"></small>
+          </div>
+          <div class="field">
+            <label for="otp-new-password">Nueva contraseña <span class="req">*</span></label>
+            <div class="password-wrap">
+              <input id="otp-new-password" name="newPassword" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" required />
+              <button type="button" class="password-toggle" data-toggle-pw="otp-new-password" aria-label="Mostrar nueva contraseña">Mostrar</button>
+            </div>
+            <small class="error" data-auth-error="otp-new-password"></small>
+          </div>
+          <div class="field">
+            <label for="otp-confirm-password">Confirmar nueva contraseña <span class="req">*</span></label>
+            <div class="password-wrap">
+              <input id="otp-confirm-password" name="confirmPassword" type="password" placeholder="Repite la contraseña" autocomplete="new-password" required />
+              <button type="button" class="password-toggle" data-toggle-pw="otp-confirm-password" aria-label="Mostrar confirmación">Mostrar</button>
+            </div>
+            <small class="error" data-auth-error="otp-confirm-password"></small>
+          </div>
+          <button type="submit" class="btn btn--primary btn--block" id="btn-confirmar-otp">Verificar OTP y cambiar contraseña</button>
+        </form>
+
+        <div class="auth-links auth-links--split">
+          <button type="button" class="auth-link-btn" id="btn-ya-tengo-otp">Ya tengo un código OTP</button>
+          <button type="button" class="auth-link-btn" id="btn-volver-login">Volver a iniciar sesión</button>
+        </div>
+      </div>
+
+      <!-- Vista 3: Recuperación directa (enlace del correo) -->
+      <form id="form-recovery-direct" hidden novalidate>
+        <div class="field">
+          <label for="rec-new-password">Nueva contraseña <span class="req">*</span></label>
+          <div class="password-wrap">
+            <input id="rec-new-password" name="newPassword" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" required />
+            <button type="button" class="password-toggle" data-toggle-pw="rec-new-password" aria-label="Mostrar nueva contraseña">Mostrar</button>
+          </div>
+          <small class="error" data-auth-error="rec-new-password"></small>
+        </div>
+        <div class="field">
+          <label for="rec-confirm-password">Confirmar nueva contraseña <span class="req">*</span></label>
+          <div class="password-wrap">
+            <input id="rec-confirm-password" name="confirmPassword" type="password" placeholder="Repite la contraseña" autocomplete="new-password" required />
+            <button type="button" class="password-toggle" data-toggle-pw="rec-confirm-password" aria-label="Mostrar confirmación">Mostrar</button>
+          </div>
+          <small class="error" data-auth-error="rec-confirm-password"></small>
+        </div>
+        <button type="submit" class="btn btn--primary btn--block" id="btn-rec-save">Guardar nueva contraseña</button>
+      </form>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -258,6 +365,7 @@
   <script src="assets/qrcode.js"></script>
   <script src="js/core.js"></script>
   <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
