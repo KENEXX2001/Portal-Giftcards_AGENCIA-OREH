@@ -411,13 +411,40 @@
       els.btnEnviarOtp.disabled = true;
       els.btnEnviarOtp.textContent = "Enviando OTP…";
       try {
-        const redirectTo = window.location.origin + window.location.pathname;
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
-        if (error) {
-          mostrarAlerta(traducirErrorAuth(error));
-          actualizarCooldownOtp();
-          return;
+        let enviadoPorApi = false;
+        let usarFallbackSupabase = false;
+
+        try {
+          const resp = await fetch("/api/send-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+          });
+          const body = await resp.json().catch(() => ({}));
+          if (resp.ok && body.ok !== false) {
+            enviadoPorApi = true;
+          } else if (resp.status === 404 || (resp.status === 503 && body.fallback)) {
+            usarFallbackSupabase = true;
+          } else {
+            mostrarAlerta(body.error || "No se pudo enviar el código OTP.");
+            actualizarCooldownOtp();
+            return;
+          }
+        } catch (_) {
+          // Entorno local sin serverless (/api): intentar envío directo con Supabase Auth
+          usarFallbackSupabase = true;
         }
+
+        if (!enviadoPorApi && usarFallbackSupabase) {
+          const redirectTo = window.location.origin + window.location.pathname;
+          const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+          if (error) {
+            mostrarAlerta(traducirErrorAuth(error));
+            actualizarCooldownOtp();
+            return;
+          }
+        }
+
         els.formOtpVerify.hidden = false;
         els.btnYaTengoOtp.hidden = true;
         mostrarAlerta(

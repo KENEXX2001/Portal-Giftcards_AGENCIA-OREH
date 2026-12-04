@@ -4,7 +4,9 @@ google-apps-script.gs
 # Dependencias y entorno
 node_modules/
 .env
+.env/
 .env.*
+!.env.example
 
 # Logs y depuración
 npm-debug.log*
