@@ -304,29 +304,13 @@
         </form>
 
         <form id="form-otp-verify" hidden novalidate>
-          <div class="auth-otp-divider">Ingresa el código recibido en tu correo</div>
+          <div class="auth-otp-divider">Paso 2 · Verifica el código OTP</div>
           <div class="field">
             <label for="otp-token">Código OTP <span class="req">*</span></label>
             <input id="otp-token" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Ej. 123456" required />
             <small class="error" data-auth-error="otp-token"></small>
           </div>
-          <div class="field">
-            <label for="otp-new-password">Nueva contraseña <span class="req">*</span></label>
-            <div class="password-wrap">
-              <input id="otp-new-password" name="newPassword" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" required />
-              <button type="button" class="password-toggle" data-toggle-pw="otp-new-password" aria-label="Mostrar nueva contraseña">Mostrar</button>
-            </div>
-            <small class="error" data-auth-error="otp-new-password"></small>
-          </div>
-          <div class="field">
-            <label for="otp-confirm-password">Confirmar nueva contraseña <span class="req">*</span></label>
-            <div class="password-wrap">
-              <input id="otp-confirm-password" name="confirmPassword" type="password" placeholder="Repite la contraseña" autocomplete="new-password" required />
-              <button type="button" class="password-toggle" data-toggle-pw="otp-confirm-password" aria-label="Mostrar confirmación">Mostrar</button>
-            </div>
-            <small class="error" data-auth-error="otp-confirm-password"></small>
-          </div>
-          <button type="submit" class="btn btn--primary btn--block" id="btn-confirmar-otp">Verificar OTP y cambiar contraseña</button>
+          <button type="submit" class="btn btn--primary btn--block" id="btn-confirmar-otp">Verificar código OTP</button>
         </form>
 
         <div class="auth-links auth-links--split">

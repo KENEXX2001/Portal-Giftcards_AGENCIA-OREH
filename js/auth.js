@@ -45,8 +45,6 @@
       btnEnviarOtp: $id("btn-enviar-otp"),
       formOtpVerify: $id("form-otp-verify"),
       otpToken: $id("otp-token"),
-      otpNewPassword: $id("otp-new-password"),
-      otpConfirmPassword: $id("otp-confirm-password"),
       btnConfirmarOtp: $id("btn-confirmar-otp"),
       btnYaTengoOtp: $id("btn-ya-tengo-otp"),
       btnVolverLogin: $id("btn-volver-login"),
@@ -309,7 +307,7 @@
     els.btnYaTengoOtp.addEventListener("click", () => {
       els.formOtpVerify.hidden = false;
       els.btnYaTengoOtp.hidden = true;
-      mostrarAlerta("Ingresa tu correo, el código OTP recibido y tu nueva contraseña.", "ok");
+      mostrarAlerta("Ingresa tu correo y el código OTP de 6 dígitos recibido.", "ok");
       (els.otpEmail.value.trim() ? els.otpToken : els.otpEmail).focus();
     });
 
@@ -319,8 +317,8 @@
         els.formOtpVerify.hidden = true;
         els.btnYaTengoOtp.hidden = false;
         els.otpToken.value = "";
-        els.otpNewPassword.value = "";
-        els.otpConfirmPassword.value = "";
+        els.recNewPassword.value = "";
+        els.recConfirmPassword.value = "";
         if (sesionActiva && sesionActiva.user && sesionActiva.user.email) {
           els.otpEmail.value = sesionActiva.user.email;
         }
@@ -459,7 +457,7 @@
       }
     });
 
-    // 3. Verificar OTP y guardar nueva contraseña
+    // 3. Paso 2: Verificar únicamente el OTP y luego pasar al cambio de contraseña
     els.formOtpVerify.addEventListener("submit", async (e) => {
       e.preventDefault();
       limpiarErroresCampos();
@@ -467,8 +465,6 @@
 
       const email = els.otpEmail.value.trim();
       const token = els.otpToken.value.replace(/\s+/g, "");
-      const newPassword = els.otpNewPassword.value;
-      const confirmPassword = els.otpConfirmPassword.value;
 
       let valido = true;
       if (!validarEmail(email)) {
@@ -476,15 +472,7 @@
         valido = false;
       }
       if (!/^\d{6,8}$/.test(token)) {
-        marcarErrorCampo("otp-token", "Ingresa el código OTP numérico (6 a 8 dígitos).");
-        valido = false;
-      }
-      if (newPassword.length < MIN_PASSWORD_LEN) {
-        marcarErrorCampo("otp-new-password", `Mínimo ${MIN_PASSWORD_LEN} caracteres.`);
-        valido = false;
-      }
-      if (confirmPassword !== newPassword) {
-        marcarErrorCampo("otp-confirm-password", "Las contraseñas no coinciden.");
+        marcarErrorCampo("otp-token", "Ingresa el código OTP numérico (6 dígitos).");
         valido = false;
       }
       if (!valido) return;
@@ -495,11 +483,11 @@
       }
 
       els.btnConfirmarOtp.disabled = true;
-      els.btnConfirmarOtp.textContent = "Actualizando…";
+      els.btnConfirmarOtp.textContent = "Verificando código…";
       esperandoNuevaClave = true;
 
       try {
-        const { error: otpError } = await supabaseClient.auth.verifyOtp({
+        const { data: verifyData, error: otpError } = await supabaseClient.auth.verifyOtp({
           email,
           token,
           type: "recovery",
@@ -510,38 +498,24 @@
           return;
         }
 
-        const { data: updateData, error: updateError } = await supabaseClient.auth.updateUser({
-          password: newPassword,
-        });
-        if (updateError) {
-          esperandoNuevaClave = false;
-          mostrarAlerta(traducirErrorAuth(updateError));
-          return;
+        if (verifyData && verifyData.session) {
+          sesionActiva = verifyData.session;
         }
 
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        const nuevaSesion = (sessionData && sessionData.session) || sesionActiva;
-
-        esperandoNuevaClave = false;
         els.otpToken.value = "";
-        els.otpNewPassword.value = "";
-        els.otpConfirmPassword.value = "";
         els.formOtpVerify.hidden = true;
         els.btnYaTengoOtp.hidden = false;
+        els.recNewPassword.value = "";
+        els.recConfirmPassword.value = "";
 
-        if (nuevaSesion) {
-          await activarSesion(nuevaSesion);
-        } else if (updateData && updateData.user) {
-          abrirModalAuth("login");
-          mostrarAlerta("Contraseña actualizada. Ahora inicia sesión.", "ok");
-        }
-        if (typeof toast === "function") toast("Contraseña actualizada correctamente.");
+        abrirModalAuth("recovery");
+        mostrarAlerta("Código OTP verificado. Ahora define tu nueva contraseña.", "ok");
       } catch (err) {
         esperandoNuevaClave = false;
         mostrarAlerta(traducirErrorAuth(err));
       } finally {
         els.btnConfirmarOtp.disabled = false;
-        els.btnConfirmarOtp.textContent = "Verificar OTP y cambiar contraseña";
+        els.btnConfirmarOtp.textContent = "Verificar código OTP";
       }
     });
 
